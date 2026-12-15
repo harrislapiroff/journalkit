@@ -108,3 +108,7 @@ number in millimetres. See [units](units.md).
 | `checklist.marker_gap` | `checklist` |
 | `rating.*` | `rating` |
 | `lines.*` | `lines` |
+
+## Requirements
+
+Theme behaviour is specified in the [theme requirements](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/07-theme.sdoc.html) (`JK-THM-…`).

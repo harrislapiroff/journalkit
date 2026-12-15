@@ -53,3 +53,7 @@ For anything else, write `[width, height]` or `{width: …, height: …}`, with
 units if you like: `size: [4in, 6in]`.
 
 The default when `page.size` is omitted is `a5`.
+
+## Requirements
+
+Lengths and snapping are specified as [JK-DOC-001 to JK-DOC-003](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-001), page sizes as [JK-DOC-020](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-020).

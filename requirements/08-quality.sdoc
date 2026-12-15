@@ -62,6 +62,33 @@ and shall export without errors. Tests that verify a requirement shall name
 it with a ``@relation`` marker.
 <<<
 
+[REQUIREMENT]
+UID: JK-QA-006
+STATUS: Active
+TITLE: Published requirements
+STATEMENT: >>>
+The exported requirements shall be published with the documentation site,
+under ``requirements/``. Each reference page shall link to the requirements
+it describes, and a link from ``docs/`` to a requirements page the export
+did not write shall fail the build.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-QA-005
+
+[REQUIREMENT]
+UID: JK-QA-007
+STATUS: Active
+TITLE: Requirement changes shown on pull requests
+STATEMENT: >>>
+For a pull request, CI shall list the requirements it adds, removes or
+changes against its base, and shall make StrictDoc's side-by-side diff and
+changelog of the requirements available.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-QA-005
+
 [[/SECTION]]
 
 [[SECTION]]

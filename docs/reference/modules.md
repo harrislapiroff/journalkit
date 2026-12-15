@@ -258,3 +258,7 @@ stack. Same parameters as `row`, with `gap_between` vertical. A stack with a
     - type: stack
       content: [{type: box, label: TUE, height: fill}, {type: box, label: THU, height: fill}]
 ```
+
+## Requirements
+
+Each module is specified in the [module requirements](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/06-modules.sdoc.html) (`JK-MOD-…`); the common keys are the [layout requirements](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/04-layout.sdoc.html) (`JK-LAY-…`).

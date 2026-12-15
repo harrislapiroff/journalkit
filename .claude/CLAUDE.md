@@ -55,6 +55,16 @@ A test names what it verifies in its docstring:
 comment — StrictDoc only links docstring markers back to the requirement.
 An unknown UID fails the export, and the `requirements` workflow runs it.
 
+The export is published with the docs site at `/requirements/`, and each
+`docs/reference/` page ends with a link to its requirements. StrictDoc puts
+the checkout's directory name in its paths, so those links read
+`…/requirements/journalkit/requirements/<file>.sdoc.html` (`#<UID>` for one
+requirement); `reqs` fails on a link the export did not write, which also
+means it must run from a checkout named `journalkit`. On a pull request the
+workflow runs `reqs --diff <base>`, which lists added, removed and changed
+UIDs in the job summary and adds `diff.html`/`changelog.html` to the
+uploaded export.
+
 ## Releasing
 
 `.github/workflows/publish.yml` publishes to PyPI on a `v*` tag, via trusted
