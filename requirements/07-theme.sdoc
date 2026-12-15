@@ -1,0 +1,106 @@
+[DOCUMENT]
+TITLE: JournalKit — Theme
+
+[TEXT]
+STATEMENT: >>>
+Requirements on theming. The default theme and every key are listed in
+``docs/reference/theme.md``.
+<<<
+
+[[SECTION]]
+TITLE: Theme resolution
+
+[REQUIREMENT]
+UID: JK-THM-001
+STATUS: Active
+TITLE: Defaults
+STATEMENT: >>>
+JournalKit shall define a complete default theme covering ``ink``,
+``stroke``, ``stroke_width``, ``font``, ``label``, ``heading``, ``dots``,
+``marker``, ``checklist``, ``rating`` and ``lines``.
+<<<
+
+[REQUIREMENT]
+UID: JK-THM-002
+STATUS: Active
+TITLE: Layered deep merge
+STATEMENT: >>>
+A document's ``theme`` shall be deep-merged over the defaults, a template's
+over the document's, and a module's over the template's.
+<<<
+
+[REQUIREMENT]
+UID: JK-THM-003
+STATUS: Active
+TITLE: Theme references
+STATEMENT: >>>
+Any string value of the form ``$theme.<path>`` shall resolve to the theme
+value at ``<path>``; chains shall resolve, and a cycle shall raise an error
+rather than hang. Users may add their own keys and point roles at them.
+<<<
+
+[REQUIREMENT]
+UID: JK-THM-004
+STATUS: Active
+TITLE: Lengths in the theme
+STATEMENT: >>>
+Theme lengths (sizes, stroke widths, offsets) shall accept the same units
+as any other length.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-002
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Colour
+
+[REQUIREMENT]
+UID: JK-THM-010
+STATUS: Active
+TITLE: One ink
+STATEMENT: >>>
+Every colour role (stroke, label, heading, dots, lines) shall default to
+``$theme.ink``, so setting ``ink`` once recolours a whole document. The
+default ``ink`` shall be ``#231F20``.
+<<<
+
+[REQUIREMENT]
+UID: JK-THM-011
+STATUS: Active
+TITLE: Roles can be pinned
+STATEMENT: >>>
+Any single colour role may be set without disturbing the others.
+<<<
+
+[REQUIREMENT]
+UID: JK-THM-012
+STATUS: Active
+TITLE: Knockouts stay white
+STATEMENT: >>>
+The page background and the marker fill shall be white knockouts that are
+not derived from ``ink``.
+<<<
+RATIONALE: >>>
+They must stay white to mask what is under them.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Fonts
+
+[REQUIREMENT]
+UID: JK-THM-020
+STATUS: Active
+TITLE: Font settings
+STATEMENT: >>>
+``theme.font`` shall set ``family`` (default Montserrat), ``outline``
+(default ``true``), ``cap_height`` (``null`` to read the font's value) and
+``avg_advance`` (used only when the font cannot be read). ``label`` and
+``heading`` shall each set ``size``, ``weight``, ``tracking`` and
+``colour``.
+<<<
+
+[[/SECTION]]

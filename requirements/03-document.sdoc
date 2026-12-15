@@ -1,0 +1,295 @@
+[DOCUMENT]
+TITLE: JournalKit — Document format and page geometry
+
+[TEXT]
+STATEMENT: >>>
+Requirements on the YAML document a template file contains, and on how a
+page's geometry is derived from it. User-facing detail lives in
+``docs/reference/document.md`` and ``docs/reference/units.md``.
+<<<
+
+[[SECTION]]
+TITLE: Units
+
+[REQUIREMENT]
+UID: JK-DOC-001
+STATUS: Active
+TITLE: Millimetres internally
+STATEMENT: >>>
+Every internal length shall be a float in millimetres, and one SVG user
+unit shall equal one millimetre.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-002
+STATUS: Active
+TITLE: Lengths with units
+STATEMENT: >>>
+Any length in YAML shall accept a bare number (millimetres) or a string with
+a unit suffix ``mm``, ``cm``, ``pt``, ``in`` or ``px``, optionally separated
+by whitespace. An unknown unit shall be an error naming the valid ones.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-003
+STATUS: Active
+TITLE: Snapping helper
+STATEMENT: >>>
+``journalkit.units.snap(value, grid, mode)`` shall round a length to a
+multiple of ``grid`` with ``mode`` one of ``nearest`` (default), ``floor``
+or ``ceil``.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Document structure
+
+[REQUIREMENT]
+UID: JK-DOC-010
+STATUS: Active
+TITLE: Document name
+STATEMENT: >>>
+``document:`` shall name the document and prefix its output files; it shall
+default to the file stem.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-011
+STATUS: Active
+TITLE: Templates and pages
+STATEMENT: >>>
+A document shall define named ``templates`` and a ``pages`` list of
+template instances to render, in order. A page entry shall be a template
+name or a mapping with ``template`` plus any template key to override.
+Without ``pages``, every template shall render once in declaration order.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-012
+STATUS: Active
+TITLE: Repeated pages
+STATEMENT: >>>
+A page entry with ``repeat: N`` shall expand to ``N`` pages named
+``<name>-01`` … ``<name>-NN``.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-013
+STATUS: Active
+TITLE: Template keys
+STATEMENT: >>>
+A template shall accept ``side``, ``orientation``, ``content``,
+``decorations`` (added to the document's), ``theme`` (merged over the
+document's), ``margins`` (replacing the document's) and ``gap`` (replacing
+``defaults.gap``).
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-014
+STATUS: Active
+TITLE: Default gap
+STATEMENT: >>>
+``defaults.gap`` shall set the space between stacked modules; it shall
+default to the module grid step.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-015
+STATUS: Active
+TITLE: Module entries
+STATEMENT: >>>
+Each ``content`` entry shall be a mapping with ``type`` and that module's
+parameters; a bare string shall be shorthand for ``{type: <string>}``.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Page size and margins
+
+[REQUIREMENT]
+UID: JK-DOC-020
+STATUS: Active
+TITLE: Page size
+STATEMENT: >>>
+``page.size`` shall accept a named size (case-insensitive: ``a4``, ``a5``,
+``a6``, ``a7``, ``b6``, ``letter``, ``half-letter``, ``pocket``,
+``hobonichi-weeks``), a two-element ``[width, height]`` list, or a
+``{width, height}`` mapping, with units allowed. It shall default to
+``a5``.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-021
+STATUS: Active
+TITLE: Margins
+STATEMENT: >>>
+``page.margins`` shall accept ``top``, ``bottom``, ``inner`` (binding side)
+and ``outer``, and ``all`` to set the four at once. They shall default to
+``{top: 10, bottom: 10, inner: 15, outer: 10}``.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-022
+STATUS: Active
+TITLE: Mirroring
+STATEMENT: >>>
+A template written once shall mirror itself: on ``side: right`` (recto, the
+default) ``inner`` shall be the left margin; on ``side: left`` (verso)
+``inner`` shall be the right margin.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-023
+STATUS: Active
+TITLE: Mirroring resolved once
+STATEMENT: >>>
+Mirroring shall be resolved once, when the content rectangle is computed
+from the margins. No module shall receive or branch on the page's side.
+<<<
+RATIONALE: >>>
+Keeps every module side-agnostic, so a template works on both recto and
+verso without per-module logic.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-022
+
+[REQUIREMENT]
+UID: JK-DOC-024
+STATUS: Active
+TITLE: Explicit left and right
+STATEMENT: >>>
+Giving ``left`` and ``right`` margins shall replace the mirrored pair and
+disable mirroring.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Grids
+
+[REQUIREMENT]
+UID: JK-DOC-030
+STATUS: Active
+TITLE: Module grid
+STATEMENT: >>>
+``grid.module`` (or a bare number for ``grid``) shall set the step every
+module rectangle snaps to; it shall default to 2.5 mm and be read per
+document, never assumed.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-031
+STATUS: Active
+TITLE: Dot lattice definition
+STATEMENT: >>>
+``grid.dots`` (also accepted as top-level ``dots``) shall define a dot
+lattice of points ``(origin.x + i·spacing, origin.y + j·spacing)`` in page
+coordinates, with ``radius``, ``colour``, ``opacity`` and ``inset``.
+``origin`` may be a pair or a single number for both axes. ``colour``,
+``radius`` and ``opacity`` shall default to ``theme.dots.*``.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-032
+STATUS: Active
+TITLE: Both grids are page-anchored
+STATEMENT: >>>
+The module grid and the dot lattice shall be anchored to the page origin,
+never to a module, so that alignment across modules and across pages is
+automatic.
+<<<
+RATIONALE: >>>
+Dots line up across every module on a page, and across facing pages, no
+matter where a module lands. A module never chooses its own phase.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Landscape pages
+
+[REQUIREMENT]
+UID: JK-DOC-040
+STATUS: Active
+TITLE: Orientation
+STATEMENT: >>>
+A template's ``orientation`` shall be ``portrait`` (default) or
+``landscape``; any other value shall be an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-041
+STATUS: Active
+TITLE: Landscape turns the content
+STATEMENT: >>>
+On a landscape page the content shall be laid out in turned coordinates and
+drawn inside one rotated group, with the binding at the bottom: turned
+clockwise on a recto and anticlockwise on a verso. The content rectangle
+modules see shall be the text block turned with it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-042
+STATUS: Active
+TITLE: Landscape never turns the sheet
+STATEMENT: >>>
+On a landscape page the margins (``inner`` staying the binding side),
+decorations, debug overlay and dot lattice shall stay in sheet coordinates,
+so landscape dots sit on the same lattice as the facing page.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-043
+STATUS: Active
+TITLE: Modules ignore orientation
+STATEMENT: >>>
+Modules shall draw upright and shall not branch on orientation; a module's
+own ``dots: {origin: …}`` override shall be read in the turned coordinates
+like everything else the module is given.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Decorations
+
+[REQUIREMENT]
+UID: JK-DOC-050
+STATUS: Active
+TITLE: Decorations outside the flow
+STATEMENT: >>>
+``decorations`` at document or template level shall be module specs drawn
+outside the content flow on every page they apply to, under the content
+unless ``above: true``.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-051
+STATUS: Active
+TITLE: Edge shorthand
+STATEMENT: >>>
+A decoration with ``edge`` and ``offset`` shall draw a full-length rule:
+vertical for ``inner``, ``outer``, ``left``, ``right`` and ``center``;
+horizontal for ``top`` and ``bottom``. For ``inner`` and ``outer`` the
+offset shall be measured away from the text block, so it mirrors.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-052
+STATUS: Active
+TITLE: Explicit placement
+STATEMENT: >>>
+A decoration with ``at`` shall be placed in the rectangle given by ``x``,
+``y`` (a number in page millimetres, an anchor name, or
+``{from, offset}``), ``width`` and ``height`` (a length, ``full`` or
+``content``). x anchors shall be ``left``, ``right``, ``center``,
+``inner``, ``outer``, ``content_left``, ``content_right``,
+``content_center``; y anchors ``top``, ``bottom``, ``middle``,
+``content_top``, ``content_bottom``, ``content_middle``. ``inner`` and
+``outer`` shall mirror with the side.
+<<<
+
+[[/SECTION]]

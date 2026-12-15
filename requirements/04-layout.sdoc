@@ -1,0 +1,126 @@
+[DOCUMENT]
+TITLE: JournalKit — Layout
+
+[TEXT]
+STATEMENT: >>>
+Requirements on how a page's ``content`` is placed. User-facing detail lives
+in ``docs/guide/layout.md``.
+<<<
+
+[[SECTION]]
+TITLE: Stacks and rows
+
+[REQUIREMENT]
+UID: JK-LAY-001
+STATUS: Active
+TITLE: Content is a vertical stack
+STATEMENT: >>>
+A template's ``content`` shall be laid out as a vertical stack inside the
+page's content rectangle, with ``defaults.gap`` (or a module's own ``gap``)
+before each module after the first.
+<<<
+
+[REQUIREMENT]
+UID: JK-LAY-002
+STATUS: Active
+TITLE: Nested containers
+STATEMENT: >>>
+The ``row`` and ``stack`` containers shall lay out their ``content``
+horizontally and vertically respectively, nest freely, accept
+``gap_between`` (default ``defaults.gap``) and ``padding`` (default 0), and
+size their children on ``width`` and ``height`` respectively.
+<<<
+
+[REQUIREMENT]
+UID: JK-LAY-003
+STATUS: Active
+TITLE: Container height
+STATEMENT: >>>
+A ``row`` without a ``height`` shall take the height of its tallest fixed
+child, else ``fill``. A ``stack`` with a ``fill`` child shall itself be
+elastic.
+<<<
+
+[REQUIREMENT]
+UID: JK-LAY-004
+STATUS: Active
+TITLE: Vertical alignment in rows
+STATEMENT: >>>
+A child shorter than its row shall be placed by its ``valign``: ``top``
+(default), ``middle`` or ``bottom``.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Sizing
+
+[REQUIREMENT]
+UID: JK-LAY-010
+STATUS: Active
+TITLE: Intrinsic and elastic heights
+STATEMENT: >>>
+A module without a ``height`` shall take its intrinsic height
+(``natural_height``), or ``fill`` if it has none.
+<<<
+
+[REQUIREMENT]
+UID: JK-LAY-011
+STATUS: Active
+TITLE: Fill shares leftover space by weight
+STATEMENT: >>>
+Leftover space in a container shall be shared among its ``fill`` children
+in proportion to their ``flex`` (default 1), each share rounded down to the
+module grid, with the remainder given to the last, so a stack ends exactly
+on its container's bottom edge.
+<<<
+
+[REQUIREMENT]
+UID: JK-LAY-012
+STATUS: Active
+TITLE: Placements snap to the module grid
+STATEMENT: >>>
+Every module rectangle the layout engine places shall lie on the document's
+module grid. What a module draws inside its own rectangle need not.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-030
+
+[REQUIREMENT]
+UID: JK-LAY-013
+STATUS: Active
+TITLE: Written sizes snap with a warning
+STATEMENT: >>>
+A height (or width) written in a template that is not a multiple of the
+module grid shall be snapped to the nearest multiple and a warning shall be
+emitted.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-LAY-012
+
+[REQUIREMENT]
+UID: JK-LAY-014
+STATUS: Active
+TITLE: Intrinsic sizes snap silently
+STATEMENT: >>>
+A module's intrinsic height that is not a multiple of the module grid shall
+be snapped without a warning.
+<<<
+RATIONALE: >>>
+No template could act on such a warning.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-LAY-012
+
+[REQUIREMENT]
+UID: JK-LAY-015
+STATUS: Active
+TITLE: Overflow warns
+STATEMENT: >>>
+Content that does not fit its container shall produce a warning.
+<<<
+
+[[/SECTION]]

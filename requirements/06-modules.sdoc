@@ -1,0 +1,252 @@
+[DOCUMENT]
+TITLE: JournalKit — Modules
+
+[TEXT]
+STATEMENT: >>>
+Requirements on the built-in module library and on extending it. Parameter
+tables live in ``docs/reference/modules.md``; ``journalkit modules`` prints
+the same list from the installed version.
+<<<
+
+[[SECTION]]
+TITLE: Common module behaviour
+
+[REQUIREMENT]
+UID: JK-MOD-001
+STATUS: Active
+TITLE: Common keys
+STATEMENT: >>>
+Every module shall accept ``type``, ``height``, ``width``, ``gap``,
+``flex``, ``valign``, ``theme`` (merged over the page theme for that
+module) and ``id`` (ignored). Modules that draw a frame shall accept
+``stroke`` and ``stroke_width`` overrides.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-002
+STATUS: Active
+TITLE: Theme references in module values
+STATEMENT: >>>
+Any module value may be a ``$theme.<path>`` reference, resolved against the
+module's theme.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-THM-003
+
+[REQUIREMENT]
+UID: JK-MOD-003
+STATUS: Active
+TITLE: Labels
+STATEMENT: >>>
+Modules with a ``label`` shall draw it in the top-left corner using the
+``theme.label`` style.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Built-in module types
+
+[REQUIREMENT]
+UID: JK-MOD-010
+STATUS: Active
+TITLE: box
+STATEMENT: >>>
+``box`` shall draw a bordered writing area with no intrinsic height and
+optional ``label``, ``dots``, ``border`` (``true``, ``false``, or a subset
+of ``top``, ``bottom``, ``left``, ``right``), ``background`` and corner
+``radius``.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-011
+STATUS: Active
+TITLE: dotfield
+STATEMENT: >>>
+``dotfield`` shall be a ``box`` whose ``border`` defaults to ``false``: a
+bare dot grid.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-012
+STATUS: Active
+TITLE: fields
+STATEMENT: >>>
+``fields`` shall draw one framed row (intrinsic height 5 mm) divided into
+labelled cells from ``columns``, given as labels or ``{label, width}``
+mappings; columns without a ``width`` shall share the remaining width.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-013
+STATUS: Active
+TITLE: heading
+STATEMENT: >>>
+``heading`` shall draw a section title (intrinsic height 7.5 mm), optionally
+preceded by an ``icon`` in a fixed-width box (``theme.heading.icon_box``) so
+headings with and without icons share a text origin, with optional
+``rule``, ``size``, ``align`` and ``colour``.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-014
+STATUS: Active
+TITLE: rating
+STATEMENT: >>>
+``rating`` shall draw a labelled row (intrinsic height 5 mm) with a run of
+icons aligned to its right edge, given as ``icons`` or as ``icon`` plus
+``count`` (``icon: mood, count: 5`` meaning ``mood-1`` … ``mood-5``).
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-015
+STATUS: Active
+TITLE: checklist
+STATEMENT: >>>
+``checklist`` shall draw ``rows`` rows of a marker plus a writing box, with
+intrinsic height from ``rows``, ``row_height`` and ``row_gap``. ``marker``
+shall be ``circle``, ``circle-slash``, ``square``, ``none`` or
+``icon:<name>``; rows may carry ``labels``.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-016
+STATUS: Active
+TITLE: habit_grid
+STATEMENT: >>>
+``habit_grid`` shall draw one labelled row per entry of ``habits`` and one
+marker per column (``columns``, default 7), with optional column
+``headers``. A blank habit (``""``) shall get a rule to write on instead of
+a label.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-017
+STATUS: Active
+TITLE: month_grid
+STATEMENT: >>>
+``month_grid`` shall draw a blank month calendar with no intrinsic height:
+day names (``headers``, default ``MON`` … ``SUN``, whose count sets the
+columns) above a frame, ``weeks`` rows (default 5) divided by full-width
+rules, no rules between days, and a date slot in each day's top-right corner
+(``number``: ``corner``, ``box``, ``tick`` or ``none``) of ``number_size``
+never larger than one day's cell. ``header_height: 0`` shall drop the day
+names. Dots, if enabled, shall be kept off the rules and the date slots.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-018
+STATUS: Active
+TITLE: month_grid validation
+STATEMENT: >>>
+``month_grid`` shall reject ``headers`` that are not a list and an unknown
+``number`` style with an error naming the value, and shall warn when a day
+name is wider than its column.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-MOD-017
+
+[REQUIREMENT]
+UID: JK-MOD-019
+STATUS: Active
+TITLE: lines
+STATEMENT: >>>
+``lines`` shall draw a writing area ruled with horizontal lines every
+``spacing`` (default ``theme.lines.spacing``), starting ``first`` from the
+top, never on the bottom edge, with optional ``border``, ``label`` and
+``inset``.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-020
+STATUS: Active
+TITLE: rule
+STATEMENT: >>>
+``rule`` shall draw a single hairline (intrinsic height one grid step),
+``horizontal`` or ``vertical``, at ``position`` ``start``, ``center`` or
+``end`` of its rectangle, with optional ``inset`` and ``dash``.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-021
+STATUS: Active
+TITLE: text
+STATEMENT: >>>
+``text`` shall draw a line of free text (intrinsic height one grid step),
+centred on its cap height, in ``style`` ``label`` or ``heading``, with
+optional ``align``, ``size`` and ``weight``.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-022
+STATUS: Active
+TITLE: spacer
+STATEMENT: >>>
+``spacer`` shall draw nothing (intrinsic height one grid step);
+``height: fill`` shall push what follows down.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-023
+STATUS: Active
+TITLE: row and stack
+STATEMENT: >>>
+``row`` and ``stack`` shall be built-in container module types.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-LAY-002
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Extending
+
+[REQUIREMENT]
+UID: JK-MOD-030
+STATUS: Active
+TITLE: Module type API
+STATEMENT: >>>
+A new module type shall be one subclass of ``journalkit.modules.Module``
+decorated with ``@register("<name>")``, optionally implementing
+``natural_height(width)`` (``None`` for elastic) and implementing
+``draw(canvas, rect)``, which receives a rectangle already snapped to the
+grid. ``params`` shall document its parameters for ``journalkit modules``.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-031
+STATUS: Active
+TITLE: Module helpers
+STATEMENT: >>>
+``Module`` shall provide ``opt``, ``length``, ``stroke``, ``stroke_width``,
+``text``, ``draw_label``, ``draw_dots``, ``draw_marker``, ``cap_height`` and
+``ctx`` (theme, icons, page and content rectangles, dot lattice, warnings).
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-032
+STATUS: Active
+TITLE: Built-ins are protected
+STATEMENT: >>>
+Registering a built-in module type name from a project shall be an error.
+Two project files registering the same name shall be allowed, the later
+replacing the earlier.
+<<<
+RATIONALE: >>>
+Redefining ``box`` is always a mistake; two projects with a same-named type
+are routinely built in one process.
+<<<
+
+[REQUIREMENT]
+UID: JK-MOD-033
+STATUS: Active
+TITLE: Unknown module types
+STATEMENT: >>>
+A content entry that is not a mapping, has no ``type``, or names an
+unregistered type shall be an error; the last shall list the known types.
+<<<
+
+[[/SECTION]]

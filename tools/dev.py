@@ -12,6 +12,7 @@ for checking rendered geometry while changing the renderer.
     test     run tests/
     smoke    build the example journal, tests, check, pdf geometry
     clean    delete the example's out/
+    reqs     validate + export requirements/ (StrictDoc), list untested ones
     geom     rendered ink geometry in mm, via inkscape --query-all
     ink      sub-grid rects drawn *inside* modules (informational)
     pages    page count + MediaBox of a PDF, in mm
@@ -198,6 +199,49 @@ def cmd_clean(args) -> int:
     return 0
 
 
+REQS = ROOT / "requirements"
+_UID = re.compile(r"^UID:\s*(\S+)", re.M)
+_RELATION = re.compile(r"@relation\(([^)]*)\)")
+
+
+def _strictdoc() -> str | None:
+    venv = ROOT / ".venv" / "bin" / "strictdoc"
+    return str(venv) if venv.exists() else shutil.which("strictdoc")
+
+
+def cmd_reqs(args) -> int:
+    """Export requirements/ with StrictDoc, then report coverage by tests.
+
+    StrictDoc fails the export on malformed .sdoc and on a test whose
+    @relation names a requirement that does not exist. The coverage report
+    is informational: some requirements (packaging, release) have no test.
+    """
+    uids = sorted(set(_UID.findall("".join(
+        p.read_text() for p in sorted(REQS.glob("*.sdoc"))))))
+    traced = set()
+    for test in sorted((ROOT / "tests").glob("*.py")):
+        for match in _RELATION.findall(test.read_text()):
+            traced.update(t.strip() for t in match.split(",") if t.strip().startswith("JK-"))
+    untested = [u for u in uids if u not in traced]
+    print("%d requirements, %d traced to a test" % (len(uids), len(uids) - len(untested)))
+    if args.untested:
+        for uid in untested:
+            print("  untested  %s" % uid)
+
+    exe = _strictdoc()
+    if exe is None:
+        print("strictdoc not installed: poetry install --with reqs "
+              "(or .venv/bin/pip install strictdoc)")
+        return 1
+    out = REQS / "out"
+    result = sh([exe, "export", ".", "--output-dir", str(out)], cwd=ROOT)
+    if result.returncode != 0:
+        print((result.stdout + result.stderr).rstrip())
+        return result.returncode
+    print("ok   exported to %s" % (out / "html" / "index.html").relative_to(ROOT))
+    return 0
+
+
 def _step(title, result: subprocess.CompletedProcess, tail=None) -> int:
     print("\n=== %s ===" % title)
     text = result.stdout.rstrip()
@@ -241,6 +285,9 @@ def main(argv=None) -> int:
     sub.add_parser("test", help="run the test suite").set_defaults(func=cmd_test)
     sub.add_parser("smoke", help="build the example, tests, check, pdf geometry").set_defaults(func=cmd_smoke)
     sub.add_parser("clean", help="delete examples/journal/out and dist/").set_defaults(func=cmd_clean)
+    p = sub.add_parser("reqs", help="validate + export requirements/ with StrictDoc")
+    p.add_argument("--untested", action="store_true", help="list requirements no test names")
+    p.set_defaults(func=cmd_reqs)
 
     p = sub.add_parser("geom", help="rendered ink geometry in mm (inkscape)")
     p.add_argument("svg")

@@ -446,8 +446,9 @@ journalkit/         the library — what `pipx install journalkit` ships
   scaffold/         what `journalkit init` copies into a new project
 examples/journal/   a complete three-document project
 tools/
-  dev.py            repo-only tasks: test, smoke, clean, geom, ink, pages
+  dev.py            repo-only tasks: test, smoke, clean, reqs, geom, ink, pages
   extract_icons.py  icon extraction helper
 tests/              run with `.venv/bin/python tools/dev.py test`
+requirements/       StrictDoc requirements; `tools/dev.py reqs` (strictdoc_config.py)
 docs/ + zensical.toml  the documentation site (Zensical); `zensical serve`
 ```

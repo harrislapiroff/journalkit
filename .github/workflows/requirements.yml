@@ -1,0 +1,26 @@
+name: requirements
+
+on:
+  push:
+    paths: ["requirements/**", "tests/**", "strictdoc_config.py", "tools/dev.py", ".github/workflows/requirements.yml"]
+  pull_request:
+    paths: ["requirements/**", "tests/**", "strictdoc_config.py", "tools/dev.py", ".github/workflows/requirements.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  strictdoc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "strictdoc>=0.33"
+      # Fails on malformed .sdoc, or on a test @relation naming no requirement.
+      - run: python tools/dev.py reqs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: requirements-html
+          path: requirements/out/html

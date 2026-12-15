@@ -1,0 +1,179 @@
+[DOCUMENT]
+TITLE: JournalKit — Rendering
+
+[TEXT]
+STATEMENT: >>>
+Requirements on the SVG, PDF and PNG output. User-facing detail lives in
+``docs/explanation/`` and ``docs/guide/printing.md``.
+<<<
+
+[[SECTION]]
+TITLE: Output formats
+
+[REQUIREMENT]
+UID: JK-REN-001
+STATUS: Active
+TITLE: SVG per page
+STATEMENT: >>>
+Each page shall render to a standalone SVG document sized in millimetres to
+the physical page, with one user unit per millimetre.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-002
+STATUS: Active
+TITLE: Print-ready PDF
+STATEMENT: >>>
+The PDF of a document shall contain one page per rendered page, in order,
+each at the physical page size.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Dots
+
+[REQUIREMENT]
+UID: JK-REN-010
+STATUS: Active
+TITLE: Dots strictly inside the module
+STATEMENT: >>>
+A module with ``dots: true`` shall draw the lattice points that fall
+strictly inside its rectangle, and only those.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-032
+
+[REQUIREMENT]
+UID: JK-REN-011
+STATUS: Active
+TITLE: Per-module dot overrides
+STATEMENT: >>>
+``dots`` may be a mapping overriding ``radius``, ``colour``, ``inset``,
+``spacing`` and ``origin`` for that module.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-012
+STATUS: Active
+TITLE: Dots dropped, never shifted, around labels
+STATEMENT: >>>
+Lattice points that would collide with a module's label shall be omitted,
+never moved, according to ``theme.dots.reserve_label``: ``band`` (default)
+clears the label's whole line across the module, ``text`` clears only the
+label's measured width, ``none`` clears nothing; ``theme.dots.label_pad``
+adds clearance. A module without a label shall reserve nothing, and the
+clearance shall not reach beyond the label's line.
+<<<
+RATIONALE: >>>
+A dot behind a title reads as a smudge on a printed page; the survivors must
+stay on the lattice.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Text and fonts
+
+[REQUIREMENT]
+UID: JK-REN-020
+STATUS: Active
+TITLE: Text as outlines
+STATEMENT: >>>
+By default, text shall be drawn as ``<path>`` outlines built from the font
+file's glyphs, so that SVG and PDF output carry no fonts and are identical
+on every machine.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-021
+STATUS: Active
+TITLE: Live text fallback
+STATEMENT: >>>
+SVG ``<text>`` shall be emitted instead of outlines when
+``theme.font.outline`` is ``false`` or the font has CFF rather than
+TrueType outlines.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-022
+STATUS: Active
+TITLE: Bundled font found first
+STATEMENT: >>>
+Montserrat Regular, Medium and Bold shall be bundled under the OFL and found
+before any system font; other families shall be looked up in the system
+font directories.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-023
+STATUS: Active
+TITLE: Metrics from the font file
+STATEMENT: >>>
+Advance widths, cap height and glyph outlines shall be read directly from
+the font file by a dependency-free sfnt reader. Kerning is not applied.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-024
+STATUS: Active
+TITLE: Unknown font degrades gracefully
+STATEMENT: >>>
+A font family that cannot be found or read shall not raise: cap height
+shall fall back to 0.7 em and advance width to ``theme.font.avg_advance``.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-025
+STATUS: Active
+TITLE: Baselines from cap height
+STATEMENT: >>>
+A label's baseline shall sit ``theme.label.dy`` below the module's top edge
+and ``theme.label.dx`` in from its left edge; headings and ``text`` modules
+shall be centred on their cap height.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Icons
+
+[REQUIREMENT]
+UID: JK-REN-030
+STATUS: Active
+TITLE: Icon files
+STATEMENT: >>>
+An icon shall be an SVG file with a ``viewBox`` that is a tight bounding
+box of its artwork; an icon without a ``viewBox`` shall be an error. Icons
+shall be scaled and placed by their ``viewBox``.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-031
+STATUS: Active
+TITLE: Icon colour
+STATEMENT: >>>
+Icon paths with ``fill="currentColor"`` shall take the theme colour of the
+module drawing them; other fills, including white knockouts, shall be kept.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-032
+STATUS: Active
+TITLE: Icons embedded unmodified
+STATEMENT: >>>
+An icon shall be embedded as a transformed group around its SVG body,
+without rewriting its path data.
+<<<
+
+[REQUIREMENT]
+UID: JK-REN-033
+STATUS: Active
+TITLE: Built-in icon set
+STATEMENT: >>>
+JournalKit shall ship the icons ``sunrise``, ``moon`` and ``mood-1`` …
+``mood-5``, available without a project ``icons/`` directory.
+<<<
+
+[[/SECTION]]
