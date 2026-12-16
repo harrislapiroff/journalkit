@@ -27,8 +27,9 @@ STATEMENT: >>>
 ``examples/journal/`` shall be a complete multi-document project exercising
 both grids, mirroring, the habit tracker, a landscape page, the month grid,
 packaged icons, a page number drawn from the ``page`` variable, and a
-booklet that nests and repeats sequences of pages and sets a variable with
-``as`` or ``each``. It shall build without errors and pass
+booklet that nests and repeats sequences of pages, sets a variable with
+``as`` or ``each``, and is bound in signatures of a few sheets with a
+reading-order proof. It shall build without errors and pass
 ``journalkit check``.
 <<<
 
@@ -39,7 +40,8 @@ TITLE: Smoke run
 STATEMENT: >>>
 ``tools/dev.py smoke`` shall build the example, run the tests, run
 ``journalkit check`` and verify the page geometry of the documents' PDFs
-and the booklet's PDF, including the booklet's page count.
+and the booklet's PDFs, including the number of sheet sides in the bound
+PDF and the number of pages in its proof.
 <<<
 
 [REQUIREMENT]

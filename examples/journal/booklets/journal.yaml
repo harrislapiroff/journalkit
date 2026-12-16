@@ -1,12 +1,21 @@
 # The bound journal: a month, then two weeks, each followed by its days.
 #
-#   journalkit build examples/journal      # → out/journal.pdf
+#   journalkit build examples/journal      # → out/journal.pdf, journal-pages.pdf
 #
 # A booklet only lists pages; each is drawn exactly as its document defines
 # it. Pages alternate recto, verso — every document here is a spread, so
 # they stay on the right side.
 
 booklet: journal
+
+# Print out/journal.pdf double-sided, flipping on the short edge; stack the
+# sheets as they come out, fold each run of four in half, and sew the three
+# signatures together. out/journal-pages.pdf is the same book in reading
+# order, for proofreading.
+binding:
+  style: signatures
+  sheets_per_signature: 4
+  proof: true
 
 pages:
   - monthly                       # every page of a document, in its order

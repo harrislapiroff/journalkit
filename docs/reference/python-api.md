@@ -88,7 +88,7 @@ private.
 
 `Booklet`
 :   Fields: `name`, `source`, `project`, `placements: list[Placement]`,
-    `warnings: list[str]`. Method `documents()`, each document used, once.
+    `warnings: list[str]`, `binding: Binding`. Method `documents()`, each document used, once.
 
 `Placement`
 :   Fields: `document`, `page: PageSpec`, `values` (the booklet's values for
@@ -97,6 +97,22 @@ private.
 `render(booklet, *, debug=False, background="#ffffff") -> list[(name, svg_text)]`
 :   Render every page in booklet order; drawing warnings are added to
     `booklet.warnings`, once each.
+
+## `journalkit.imposition`
+
+`Binding(style="sequential", sheets_per_signature=None, flip="short", proof=False)`
+:   A booklet's `binding:`; `Binding.parse(mapping, where)` validates one.
+
+`sheets(count, sheets_per_signature=None) -> list[(Side, Side)]`
+:   `(front, back)` for every sheet in printing order; each `Side` has
+    `left` and `right`, 0-based page indices in reading order or `None`
+    for a blank.
+
+`blanks(count, sheets_per_signature=None) -> int`
+:   How many blank pages padding adds.
+
+`sheet_side(side, pages, width, height, *, turn=False, background="#ffffff", title=None) -> str`
+:   One side of a sheet as SVG, `2·width` by `height`, from the pages' SVG text.
 
 ## `journalkit.variables`
 
@@ -235,7 +251,8 @@ dpi=300, debug=False, background=True, log=print) -> list[str]`
 
 `build_booklet(source, out_dir, project=None, *, debug=False,
 background=True, log=print) -> list[str]`
-:   Collate one booklet into `<booklet>.pdf`; returns its warnings.
+:   Collate one booklet into `<booklet>.pdf`, bound as it says (and its
+    proof); returns its warnings.
 
 `svg_to_pdf(svg_paths, out_pdf)`, `svg_to_png(svg_path, out_png, dpi)`
 :   The Inkscape and Ghostscript wrappers.

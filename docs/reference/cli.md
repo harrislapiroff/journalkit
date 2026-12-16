@@ -40,7 +40,8 @@ prefixed with the document and page. A document that fails to build is
 reported and the others continue; the exit code is then 1.
 
 **Booklets.** After the documents, `build` writes `<booklet>.pdf` for every
-[booklet](booklets.md) found — each `booklets/*.yaml` of a directory
+[booklet](booklets.md) found, laid out as its [binding](booklets.md#binding)
+says (and `<booklet>-pages.pdf` with `binding.proof`) — each `booklets/*.yaml` of a directory
 `SOURCE`, or a file `SOURCE` inside a `booklets/` directory — whether or not
 `--pdf` is given, honouring `--debug` and `--no-background`. A booklet
 writes no SVG or PNG of its own. It needs Inkscape, and Ghostscript for more

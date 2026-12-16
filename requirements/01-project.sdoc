@@ -174,7 +174,8 @@ Output shall be written to the project's ``out/`` (created on demand) or to
 the directory given by ``-o``. Files shall be named
 ``<document>-<nn>-<page>.svg`` and ``.png`` with ``nn`` the 1-based page
 index zero-padded to two digits, ``<document>.pdf`` for a document's PDF,
-and ``<booklet>.pdf`` for a booklet's PDF.
+``<booklet>.pdf`` for a booklet's PDF and ``<booklet>-pages.pdf`` for its
+reading-order proof.
 <<<
 
 [REQUIREMENT]

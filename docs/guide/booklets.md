@@ -32,7 +32,9 @@ journalkit build
 
 `build` always builds a project's booklets, after its documents, so a
 booklet needs Inkscape and Ghostscript even without `--pdf`
-([installing them](../tutorial/install.md)). It writes only the PDF.
+([installing them](../tutorial/install.md)). It writes only the PDF: by
+default the pages one after another, or imposed for folding and sewing
+([below](#bind-it-in-signatures)).
 
 ## Repeat pages and runs of pages
 
@@ -123,6 +125,43 @@ on the booklet or on any entry sets a fixed value. A page only receives
 values for the variables it declares; a value that no page in the booklet
 declares is reported as a warning, since it is most likely a typo. Using a
 variable that the document does not declare is an error.
+
+## Bind it in signatures
+
+To print the book yourself and sew it, have JournalKit impose the pages on
+folded sheets:
+
+```yaml
+booklet: journal
+binding:
+  style: signatures
+  sheets_per_signature: 4      # four sheets per fold: 16 pages
+  proof: true                  # also journal-pages.pdf, in reading order
+pages: [...]
+```
+
+```
+wrote out/journal.pdf (9 sheet(s), 34 page(s) + 2 blank)
+wrote out/journal-pages.pdf (34 page(s))
+```
+
+Each page of `journal.pdf` is one side of a sheet twice the page width.
+
+1. Print it double-sided on paper at least that size, choosing "flip on
+   short edge". If your printer can only flip on the long edge, set
+   `flip: long` and print that way.
+2. Keep the sheets in the order they come out. Every
+   `sheets_per_signature` sheets make one signature.
+3. Fold each signature in half with the first sheet outermost, and nest it.
+   It now reads in order.
+4. Stack the signatures in order and sew them through the folds.
+
+Pages are counted in reading order, so `${page}` is unchanged; the last
+signature is padded with blank pages to fill its sheets. Every page must be
+the same size. Pick `sheets_per_signature` for your paper: four or five
+sheets of ordinary paper fold cleanly; heavier paper wants fewer. Proofread
+in `journal-pages.pdf`, and print from `journal.pdf`. All the options are in
+the [binding reference](../reference/booklets.md#binding).
 
 ## Iterate
 

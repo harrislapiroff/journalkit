@@ -105,29 +105,58 @@ def build_booklet(source: Path, out_dir: Path, project: Project | None = None, *
     """Collate one booklet into ``out_dir/<booklet>.pdf``. Returns its warnings.
 
     A booklet exists only as a PDF, so it needs Inkscape (and Ghostscript for
-    more than one page) whether or not ``--pdf`` was given. Its pages are
+    more than one PDF page) whether or not ``--pdf`` was given. Its pages are
     rendered to a scratch directory; it writes no SVG or PNG of its own.
+    Bound in signatures, the PDF holds imposed sheets, and the reading-order
+    proof ``<booklet>-pages.pdf`` is written too when the booklet asks.
     """
     from . import booklet as jk_booklet
+    from . import imposition
 
     booklet = jk_booklet.load(source, project)
-    needed = ["inkscape"] + (["gs"] if len(booklet.placements) > 1 else [])
+    binding = booklet.binding
+    signatures = binding.style == "signatures"
+    needed = ["inkscape"] + (["gs"] if signatures or len(booklet.placements) > 1 else [])
     missing = [tool for tool in needed if not _tool(tool)]
     if missing:
         raise RuntimeError("booklet %s needs %s, not found on PATH — run `journalkit doctor`"
                            % (booklet.name, " and ".join(missing)))
-    pages = jk_booklet.render(booklet, debug=debug,
-                              background="#ffffff" if background else None)
+    fill = "#ffffff" if background else None
+    pages = jk_booklet.render(booklet, debug=debug, background=fill)
     out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / ("%s.pdf" % booklet.name)
     with tempfile.TemporaryDirectory() as tmp:
-        svg_paths = []
+        page_paths = []
         for name, svg in pages:
             path = Path(tmp) / ("%s.svg" % name)
             path.write_text(svg)
-            svg_paths.append(path)
-        target = out_dir / ("%s.pdf" % booklet.name)
-        svg_to_pdf(svg_paths, target)
-    log("wrote %s (%d page(s))" % (target, len(pages)))
+            page_paths.append(path)
+        if not signatures:
+            svg_to_pdf(page_paths, target)
+            log("wrote %s (%d page(s))" % (target, len(pages)))
+            return list(booklet.warnings)
+
+        first = booklet.placements[0].document
+        texts = [svg for _, svg in pages]
+        plan = imposition.sheets(len(texts), binding.sheets_per_signature)
+        side_paths = []
+        for number, (front, back) in enumerate(plan, start=1):
+            for face, side in (("front", front), ("back", back)):
+                svg = imposition.sheet_side(
+                    side, texts, first.width, first.height, background=fill,
+                    turn=face == "back" and binding.flip == "long",
+                    title="%s / sheet %d %s" % (booklet.name, number, face))
+                path = Path(tmp) / ("sheet-%03d-%s.svg" % (number, face))
+                path.write_text(svg)
+                side_paths.append(path)
+        svg_to_pdf(side_paths, target)
+        blank = 4 * len(plan) - len(pages)
+        log("wrote %s (%d sheet(s), %d page(s)%s)"
+            % (target, len(plan), len(pages), " + %d blank" % blank if blank else ""))
+        if binding.proof:
+            proof = out_dir / ("%s.pdf" % jk_booklet.proof_name(booklet.name))
+            svg_to_pdf(page_paths, proof)
+            log("wrote %s (%d page(s))" % (proof, len(pages)))
     return list(booklet.warnings)
 
 

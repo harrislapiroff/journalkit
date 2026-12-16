@@ -2,7 +2,7 @@
 
 A **booklet** is a YAML file in a project's `booklets/` directory that
 collates pages from the project's documents into one PDF, in the order they
-are printed and bound. **Variables** put values that depend on where a page
+are bound: page after page, or imposed on folded, double-sided sheets. **Variables** put values that depend on where a page
 is printed (its page number, its place in a repeat) into its text. For a
 worked example, see the [booklets guide](../guide/booklets.md).
 
@@ -11,6 +11,11 @@ worked example, see the [booklets guide](../guide/booklets.md).
 ```yaml
 booklet: journal                  # name and output file; default: the file stem
 vars: {year: 2027}                # values for every page that declares them
+binding:                          # see Binding below; default: sequential
+  style: signatures
+  sheets_per_signature: 4
+  flip: short
+  proof: true
 
 pages:
   - monthly                       # every page of a document, in its own order
@@ -32,6 +37,7 @@ pages:
 |---|---|---|
 | `booklet` | string | the booklet's name; its PDF is `<booklet>.pdf`. Default: the file stem. It may not equal another document's or booklet's name in the same project. |
 | `vars` | mapping | values for declared variables, for every page |
+| `binding` | mapping | how pages are laid out in the PDF; see [binding](#binding) |
 | `pages` | list | the entries, in order; required and non-empty |
 
 ### Entries
@@ -68,7 +74,7 @@ position, when
   even position, or `side: left` at an odd one);
 * a page's size differs from the booklet's first page — the PDF then
   carries pages of different sizes, and how they print is up to the print
-  dialog;
+  dialog (bound in signatures, this is an error instead);
 * a variable is set but no page in the booklet declares it.
 
 Pages that warn are still placed. `--strict` makes any warning fatal.
@@ -77,8 +83,69 @@ Pages that warn are still placed. `--strict` makes any warning fatal.
 
 A reference to a document or template that does not exist, a `repeat` that
 is not a positive integer, `each` with lists of different lengths or
-combined with `repeat`, an unknown key, and a booklet named like a document
-are errors naming the booklet and the offending value.
+combined with `repeat`, an unknown key, a booklet named like a document or
+another booklet, and an invalid `binding` are errors naming the booklet and
+the offending value.
+
+## Binding
+
+`binding` decides how the booklet's pages are laid out in its PDF. Pages
+are always counted in reading order, by positions and by `${page}`.
+
+| key | | default | |
+|---|---|---|---|
+| `style` | `sequential` \| `signatures` | `sequential` | |
+| `sheets_per_signature` | positive integer | all pages in one signature | sheets folded together |
+| `flip` | `short` \| `long` | `short` | the edge your printer turns the sheet over |
+| `proof` | boolean | `false` | with `signatures`, also write the reading-order `<booklet>-pages.pdf` |
+
+### Sequential
+
+One PDF page per booklet page, in reading order, each at its own size: the
+pages as a reader turns them. Use it to read or proof on screen, or to
+print single pages and bind them another way.
+
+### Signatures
+
+Each PDF page is one side of a sheet twice the page width, with two pages
+side by side; the PDF runs front, back, front, back. Printed double-sided,
+stacked as they come out, and folded in half in runs of
+`sheets_per_signature`, each signature reads in order, ready to sew through
+the fold. A thin book is one signature (a single folded booklet); a thicker
+one is several, sewn together.
+
+In a signature of `n` pages, counting its sheets from the outside and its
+pages from 1:
+
+| sheet `k` | left | right |
+|---|---|---|
+| front | `n − 2k + 2` | `2k − 1` |
+| back | `2k` | `n − 2k + 1` |
+
+So a 16-page signature's outer sheet carries 16 | 1 on its front and 2 | 15
+on its back, and every recto lands to the right of the fold.
+
+Signatures split the pages into runs of `4 × sheets_per_signature`; the last
+takes only as many sheets as it needs. If the page count is not a multiple
+of four, blank pages are added at the end of the last signature, and the
+build reports how many:
+
+```
+wrote out/journal.pdf (9 sheet(s), 34 page(s) + 2 blank)
+```
+
+Blank pages carry only the page background and do not count in `${page}` or
+`${pages}`. Every page must be the size of the booklet's first, since two
+pages share each sheet.
+
+**Flip.** With `flip: short` (the default) every side is drawn upright,
+which is right for printing double-sided with "flip on short edge", the
+usual setting for booklets. If your printer only turns pages over the long
+edge, `flip: long` turns the back of every sheet 180° so it comes out the
+right way up.
+
+**Proof.** Imposed sheets are hard to proofread. `proof: true` also writes
+`<booklet>-pages.pdf`, the same pages in reading order.
 
 ## Variables
 
@@ -151,4 +218,4 @@ Built-in variables cannot be overridden.
 
 ## Requirements
 
-Booklets are specified as [JK-DOC-060 to JK-DOC-066](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-060) and variables as [JK-DOC-070 to JK-DOC-076](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-070); building them as [JK-CLI-016](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/02-cli.sdoc.html#JK-CLI-016).
+Booklets are specified as [JK-DOC-060 to JK-DOC-066](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-060), binding as [JK-DOC-080 to JK-DOC-088](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-080), and variables as [JK-DOC-070 to JK-DOC-076](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-070); building them as [JK-CLI-016](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/02-cli.sdoc.html#JK-CLI-016).

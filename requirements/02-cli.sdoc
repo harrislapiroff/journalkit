@@ -127,7 +127,8 @@ UID: JK-CLI-016
 STATUS: Active
 TITLE: Build booklets
 STATEMENT: >>>
-``build`` shall write one ``<booklet>.pdf`` for every booklet found,
+``build`` shall write one ``<booklet>.pdf`` for every booklet found, bound
+as the booklet says (JK-DOC-080), and its proof when asked for (JK-DOC-088),
 after the documents, whether or not ``--pdf`` is given, honouring
 ``--debug`` and ``--no-background``. A booklet shall write no SVG or PNG
 files of its own. If Inkscape or Ghostscript is missing, each booklet shall

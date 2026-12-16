@@ -28,12 +28,13 @@ from pathlib import Path
 import yaml
 
 from . import spec
+from .imposition import Binding
 from .project import Project
 from .render import Renderer
 from .variables import declared, iterations
 
 ENTRY_KEYS = ("document", "template", "sequence", "repeat", "as", "each", "vars")
-BOOKLET_KEYS = ("booklet", "pages", "vars")
+BOOKLET_KEYS = ("booklet", "pages", "vars", "binding")
 
 
 @dataclass
@@ -56,6 +57,7 @@ class Booklet:
     project: Project
     placements: list[Placement]
     warnings: list[str] = field(default_factory=list)
+    binding: Binding = field(default_factory=Binding)
 
     def documents(self) -> list[spec.Document]:
         """Each document the booklet draws pages from, once, in first-use order."""
@@ -124,6 +126,7 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
                          % (path.name, ", ".join(unknown), ", ".join(BOOKLET_KEYS)))
     name = str(data.get("booklet") or path.stem)
     where = "booklet %s" % name
+    binding = Binding.parse(data.get("binding"), where)
 
     # Documents are loaded lazily, by name, so a broken document only fails
     # the booklets that use it.
@@ -139,6 +142,9 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
             raise ValueError("%s (%s) has the same name as the booklet in %s; "
                              "their PDFs would overwrite each other"
                              % (where, path.name, other.name))
+    if binding.proof and proof_name(name) in files:
+        raise ValueError("%s: its proof %s.pdf would overwrite the PDF of the document in %s"
+                         % (where, proof_name(name), files[proof_name(name)].name))
     documents: dict[str, spec.Document] = {}
 
     def document(ref: str, label: str) -> spec.Document:
@@ -212,13 +218,24 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
 
     if not placements:
         raise ValueError("%s: places no pages" % where)
-    booklet = Booklet(name=name, source=path, project=project, placements=placements)
-    booklet.warnings.extend(_consistency(placements, set_names))
+    booklet = Booklet(name=name, source=path, project=project, placements=placements,
+                      binding=binding)
+    booklet.warnings.extend(_consistency(placements, set_names, binding, where))
     return booklet
 
 
-def _consistency(placements: list[Placement], set_names: set[str]) -> list[str]:
-    """Warnings for likely mistakes that can still be deliberate."""
+def proof_name(name: str) -> str:
+    """The file stem of a booklet's reading-order proof."""
+    return "%s-pages" % name
+
+
+def _consistency(placements: list[Placement], set_names: set[str],
+                 binding: Binding = Binding(), where: str = "booklet") -> list[str]:
+    """Warnings for likely mistakes that can still be deliberate.
+
+    A page of another size can be deliberate in a sequential PDF, but not on
+    a folded sheet it shares with another page: there it is an error.
+    """
     warnings = []
     declared_anywhere = set().union(*(p.page.vars for p in placements))
     for name in sorted(set_names - declared_anywhere):
@@ -235,6 +252,11 @@ def _consistency(placements: list[Placement], set_names: set[str]) -> list[str]:
                                "recto (side: right)" if position % 2 else "verso (side: left)"))
         doc = placement.document
         if abs(doc.width - first.width) > 1e-6 or abs(doc.height - first.height) > 1e-6:
+            if binding.style == "signatures":
+                raise ValueError("%s: page %d (%s) is %g × %g mm, but signatures need every "
+                                 "page the size of the first, %g × %g mm"
+                                 % (where, position, placement.label, doc.width, doc.height,
+                                    first.width, first.height))
             warnings.append("page %d (%s) is %g × %g mm; the booklet's first page is %g × %g mm"
                             % (position, placement.label, doc.width, doc.height,
                                first.width, first.height))

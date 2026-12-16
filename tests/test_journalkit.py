@@ -1253,6 +1253,138 @@ def test_watch_selects_what_to_rebuild():
                 "an unreadable booklet is rebuilt rather than crashing the watcher"
 
 
+# -------------------------------------------------------------------------- binding
+def _read_folded(plan):
+    """Reading order of signatures folded from ``plan``'s sheets.
+
+    Nested sheets read: down through the sheets, front right then back left;
+    then back up, back right then front left.
+    """
+    order = []
+    for front, back in plan:
+        order += [front.right, back.left]
+    for front, back in reversed(plan):
+        order += [back.right, front.left]
+    return order
+
+
+def _signatures(plan, sheets_per_signature):
+    """Split a plan into its signatures (the last one may be shorter)."""
+    size = sheets_per_signature or len(plan)
+    return [plan[i:i + size] for i in range(0, len(plan), size)]
+
+
+def test_signature_arrangement_reads_in_order_when_folded():
+    """@relation(JK-DOC-082, JK-DOC-083, JK-DOC-084, JK-DOC-085, scope=function)"""
+    from journalkit.imposition import blanks, sheets
+
+    for count in range(1, 42):
+        for per in (None, 1, 2, 4):
+            plan = sheets(count, per)
+            order = []
+            for signature in _signatures(plan, per):
+                order += _read_folded(signature)
+            pages = [i for i in order if i is not None]
+            assert pages == list(range(count)), (count, per, order)
+            assert all(i is None for i in order[count:]), "blanks only at the end"
+            assert blanks(count, per) == len(order) - count < 4
+            if per:
+                full = [s for s in _signatures(plan, per)][:-1]
+                assert all(len(s) == per for s in full), "every signature but the last is full"
+    first_front, first_back = sheets(8)[0]
+    assert (first_front.left, first_front.right) == (7, 0), "the outer sheet carries the covers"
+    assert sheets(0) == []
+
+
+def test_binding_options_are_validated():
+    """@relation(JK-DOC-080, JK-DOC-084, JK-DOC-086, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+    from journalkit.imposition import Binding
+
+    assert Binding.parse(None, "b") == Binding(style="sequential", flip="short")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily]")
+        for bad, needle in (("{style: perfect}", "perfect"),
+                            ("{style: signatures, sheets_per_signature: 0}", "positive"),
+                            ("{flip: sideways}", "sideways"),
+                            ("{proof: yes please}", "proof"),
+                            ("{colour: red}", "colour")):
+            path.write_text("binding: %s\npages: [daily]" % bad)
+            _raises(lambda: jk_booklet.load(path), needle)
+
+
+def test_signature_sheets_are_two_pages_wide():
+    """@relation(JK-DOC-082, JK-DOC-086, scope=function)"""
+    from journalkit.imposition import Side, sheet_side
+
+    page = '<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="95mm" ' \
+           'height="172mm" viewBox="0 0 95 172"><rect/></svg>'
+    svg = sheet_side(Side(1, None), [page, page], 95, 172)
+    assert 'width="190mm" height="172mm"' in svg
+    nested = re.findall(r"<svg [^>]*>", svg)[1]
+    assert 'x="0"' in nested and 'width="95"' in nested and "mm" not in nested, \
+        "a page is placed in the sheet's own units"
+    assert svg.count("<rect/>") == 1, "a blank half draws nothing"
+    assert "rotate(180" not in svg
+    assert "rotate(180 95 86)" in sheet_side(Side(0, 1), [page, page], 95, 172, turn=True)
+
+
+def test_signatures_need_one_page_size():
+    """@relation(JK-DOC-087, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "binding: {style: signatures}\npages: [daily, wide]",
+                                daily="a6", wide="a5")
+        _raises(lambda: jk_booklet.load(path), "page 3 (wide/front)", "signatures")
+        path.write_text("pages: [daily, wide]")
+        assert any("148" in w for w in jk_booklet.load(path).warnings), "sequential only warns"
+
+
+def test_build_binds_signatures_with_a_proof():
+    """@relation(JK-DOC-081, JK-DOC-082, JK-DOC-085, JK-DOC-088, JK-CLI-016, JK-PRJ-017, scope=function)"""
+    import contextlib
+    import io
+    import shutil
+    import tempfile
+    from journalkit import booklet as jk_booklet
+    from journalkit import cli
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), """
+booklet: bound
+binding: {style: signatures, sheets_per_signature: 1, proof: true}
+pages: [daily, daily, daily]
+""")
+        root = path.parent.parent
+        (root / "templates" / "bound-pages.yaml").write_text(
+            "document: bound-pages\ntemplates: {t: {}}\n")
+        _raises(lambda: jk_booklet.load(path), "bound-pages", "proof")
+        (root / "templates" / "bound-pages.yaml").unlink()
+        if not (shutil.which("inkscape") and shutil.which("gs")):
+            print("     (skipped: inkscape and gs are not installed)")
+            return
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            assert cli.main(["build", str(root)]) == 0
+        assert "+ 2 blank" in log.getvalue(), "the padding is reported"
+        document = spec.load(root / "templates" / "daily.yaml")
+
+        def pdf_pages(name):
+            data = (root / "out" / name).read_bytes()
+            boxes = {tuple(round(float(v) * 25.4 / 72, 1) for v in m.split()[2:])
+                     for m in re.findall(rb"/MediaBox\s*\[([^\]]*)\]", data)}
+            return len(re.findall(rb"/Type\s*/Page[^s]", data)), boxes
+
+        count, boxes = pdf_pages("bound.pdf")
+        assert count == 2 * 2, "6 pages in 1-sheet signatures: 2 sheets, 2 sides each"
+        assert boxes == {(round(2 * document.width, 1), round(document.height, 1))}
+        count, boxes = pdf_pages("bound-pages.pdf")
+        assert count == 6 and boxes == {(round(document.width, 1), round(document.height, 1))}
+
+
 def test_example_booklet():
     """@relation(JK-QA-002, scope=function)"""
     from journalkit import booklet as jk_booklet
@@ -1269,6 +1401,9 @@ def test_example_booklet():
             assert after.values.get("weekday") == here.values["weekday"]
     labels = [p.label for p in book.placements]
     assert len(labels) > len(set(labels)), "pages repeat"
+    assert book.binding.style == "signatures" and book.binding.proof
+    assert (book.binding.sheets_per_signature or 0) * 4 < len(book.placements), \
+        "more than one signature"
     for template in Project(EXAMPLE).templates():
         document = spec.load(template)
         assert any("${page}" in str(d) for d in document.decorations), \

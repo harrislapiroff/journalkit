@@ -151,6 +151,9 @@ templates:
       - {type: box, height: 6, label: "${weekday}"}
 ```
 
+`binding: {style: signatures, sheets_per_signature: 4}` imposes the pages
+on double-sided sheets twice the page width, ready to fold into signatures
+and sew; the default, `sequential`, is the pages in order.
 `${page}`, `${pages}`, `${document}` and `${booklet}` are built in; `page`
 counts within whatever is being built, the document or the booklet. A
 variable a document does not declare is an error. `build` and `watch` always
@@ -470,6 +473,7 @@ journalkit/         the library — what `pipx install journalkit` ships
   geometry.py       Rect
   spec.py           YAML -> document model
   booklet.py        booklets: documents' pages collated in order
+  imposition.py     binding booklets in folded signatures
   variables.py      ${name} in page text
   layout.py         stack and row solving
   theme.py          defaults + deep merge

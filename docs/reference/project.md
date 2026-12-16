@@ -79,6 +79,7 @@ The first `<name>.svg` found wins.
 <document>-<nn>-<page>.png     with --png
 <document>.pdf                 with --pdf
 <booklet>.pdf                  every booklet, by build and watch
+<booklet>-pages.pdf            its reading-order proof, with binding.proof
 preview/preview-01-preview.*   from journalkit preview
 ```
 

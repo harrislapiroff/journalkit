@@ -337,8 +337,20 @@ def cmd_smoke(args) -> int:
         print("booklet: %s" % exc)
         steps.append(("booklet", 1))
     else:
-        steps.append(("booklet", cmd_pages(argparse.Namespace(
-            pdf=str(OUT / ("%s.pdf" % journal.name)), expect=len(journal.placements)))))
+        from journalkit import imposition
+
+        count = len(journal.placements)
+        if journal.binding.style == "signatures":
+            sides = 2 * len(imposition.sheets(count, journal.binding.sheets_per_signature))
+            steps.append(("booklet", cmd_pages(argparse.Namespace(
+                pdf=str(OUT / ("%s.pdf" % journal.name)), expect=sides))))
+            if journal.binding.proof:
+                steps.append(("proof", cmd_pages(argparse.Namespace(
+                    pdf=str(OUT / ("%s.pdf" % booklet.proof_name(journal.name))),
+                    expect=count))))
+        else:
+            steps.append(("booklet", cmd_pages(argparse.Namespace(
+                pdf=str(OUT / ("%s.pdf" % journal.name)), expect=count))))
 
     print("\n" + "=" * 46)
     for name, code in steps:

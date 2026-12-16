@@ -7,7 +7,7 @@ authority.
 |---|---|---|
 | [Command line](cli.md) | every `journalkit` subcommand and flag | `journalkit/cli.py` |
 | [Document format](document.md) | every key in a document YAML | `journalkit/spec.py` |
-| [Booklets and variables](booklets.md) | every key in a booklet YAML; `${…}` in text | `journalkit/booklet.py`, `journalkit/variables.py` |
+| [Booklets and variables](booklets.md) | every key in a booklet YAML, binding in signatures; `${…}` in text | `journalkit/booklet.py`, `journalkit/imposition.py`, `journalkit/variables.py` |
 | [Modules](modules.md) | every built-in module and parameter | `journalkit/modules/` |
 | [Theme](theme.md) | every theme key and its default | `journalkit/theme.py` |
 | [Units and page sizes](units.md) | length syntax and named sizes | `journalkit/units.py`, `journalkit/spec.py` |
