@@ -124,7 +124,12 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     if unknown:
         raise ValueError("%s: unknown key(s) %s (known: %s)"
                          % (path.name, ", ".join(unknown), ", ".join(BOOKLET_KEYS)))
-    name = str(data.get("booklet") or path.stem)
+    name = data.get("booklet") or path.stem
+    if (isinstance(name, bool) or not isinstance(name, (str, int))
+            or any(c in str(name) for c in "/\\") or str(name).startswith(".")):
+        raise ValueError("%s: booklet must be a plain name, usable as a file name, not %r"
+                         % (path.name, name))
+    name = str(name)
     where = "booklet %s" % name
     binding = Binding.parse(data.get("binding"), where)
 
@@ -134,14 +139,14 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     for template in home.templates():
         files.setdefault(_document_name(template), template)
     if name in files:
-        raise ValueError("%s (%s) has the same name as the document in %s; "
+        raise ValueError("%s: %s has the same name as the document in %s; "
                          "their PDFs would overwrite each other"
-                         % (where, path.name, files[name].name))
+                         % (path.name, where, files[name].name))
     for other in home.booklets():
         if other != path and booklet_name(other) == name:
-            raise ValueError("%s (%s) has the same name as the booklet in %s; "
+            raise ValueError("%s: %s has the same name as the booklet in %s; "
                              "their PDFs would overwrite each other"
-                             % (where, path.name, other.name))
+                             % (path.name, where, other.name))
     if binding.proof and proof_name(name) in files:
         raise ValueError("%s: its proof %s.pdf would overwrite the PDF of the document in %s"
                          % (where, proof_name(name), files[proof_name(name)].name))

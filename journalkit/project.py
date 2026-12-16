@@ -65,7 +65,8 @@ def _yaml_files(directory: Path) -> list[Path]:
 
 def is_booklet(path: Path) -> bool:
     """Is this YAML file a booklet rather than a document?"""
-    return Path(path).resolve().parent.name == "booklets"
+    # absolute(), not resolve(): a symlink is classified by where it sits.
+    return Path(path).absolute().parent.name == "booklets"
 
 
 @dataclass(frozen=True)

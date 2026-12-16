@@ -20,7 +20,9 @@ All paths below are relative to the project root (the directory holding
 
 ## Prerequisites
 
-Two external tools. SVG output needs neither; PDF and PNG need both.
+Two external tools. SVG output needs neither; PDF and PNG need both, and so
+does any project with a `booklets/` directory, since `build` and `watch`
+always build booklets as PDF.
 
 ```bash
 brew install --cask inkscape      # SVG -> PDF/PNG, embeds fonts

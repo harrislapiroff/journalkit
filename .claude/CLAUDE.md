@@ -3,7 +3,8 @@
 YAML page definitions → print-ready SVG/PDF for a hand-bound journal, as a
 pipx-installable tool that runs on a *project directory* (`templates/`,
 optional `booklets/`, `modules/` and `icons/`). Pure Python + PyYAML; Inkscape and
-Ghostscript are only needed for PDF/PNG.
+Ghostscript are only needed for PDF/PNG and for booklets, which are always
+built as PDF.
 
 @../README.md
 

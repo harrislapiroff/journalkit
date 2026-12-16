@@ -95,9 +95,16 @@ def select_rebuild(changed, pairs, booklets):
     changed = set(changed)
     touched = [(p, t) for p, t in pairs if t in changed]
     touched_booklets = [(p, b) for p, b in booklets if b in changed]
-    if len(touched) + len(touched_booklets) != len(changed):
+    known = {t for _, t in touched} | {b for _, b in touched_booklets}
+    # A template or booklet outside the set (a sibling of a file source, or
+    # one just deleted) rebuilds nothing of its own — but a booklet in the
+    # set may use the document it defines.
+    others = changed - known
+    if any(not (p.suffix in (".yaml", ".yml") and p.parent.name in ("templates", "booklets"))
+           for p in others):
         return list(pairs) + list(booklets)
-    extra = _affected_booklets(booklets, [t for _, t in touched])
+    stray = [p for p in others if p.parent.name == "templates"]
+    extra = _affected_booklets(booklets, [t for _, t in touched] + stray)
     return touched + [b for b in booklets if b in touched_booklets or b in extra]
 
 
@@ -120,12 +127,15 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
     # (where to look for new files, the project they build with): the
     # directory sources. Without it, every project is rescanned.
     scan = rescan if rescan is not None else [(p, p) for p in projects]
+    # Directory sources are watched too: with --project they are not the
+    # project the files build with, but new files appear there.
+    watched = projects | {source for source, _ in scan}
     templates = [template for _, template in pairs] + [b for _, b in booklets]
     what = "svg" + (" + pdf" if pdf else "") + (" + png" if png else "")
     if booklets:
         what += " + booklet pdf"
 
-    roots = sorted({str(p.root) for p in projects})
+    roots = sorted({str(p.root) for p in watched})
     _say("watching %s for changes → %s" % (", ".join(roots), what))
     _say("ctrl-c to stop\n")
 
@@ -147,14 +157,14 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
                 if line.strip():
                     _say("      %s" % line)
 
-    seen = _watched_files(projects, templates)
+    seen = _watched_files(watched, templates)
     _say("[%s] initial build" % time.strftime("%H:%M:%S"))
     build(pairs + booklets)
 
     try:
         while True:
             time.sleep(interval)
-            now = _watched_files(projects, templates)
+            now = _watched_files(watched, templates)
             changed = sorted(p for p in set(seen) | set(now) if seen.get(p) != now.get(p))
             if not changed:
                 continue
@@ -163,7 +173,7 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
             # or an editor's write-temp-then-rename — is a single rebuild.
             while True:
                 time.sleep(SETTLE)
-                settled = _watched_files(projects, templates)
+                settled = _watched_files(watched, templates)
                 if settled == now:
                     break
                 changed = sorted(set(changed) | {p for p in set(now) | set(settled)
@@ -181,6 +191,7 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
 
             pairs = refresh(pairs, Project.templates)
             booklets = refresh(booklets, Project.booklets)
+            templates = [t for _, t in pairs] + [b for _, b in booklets]
 
             rebuild = select_rebuild(changed, pairs, booklets)
 

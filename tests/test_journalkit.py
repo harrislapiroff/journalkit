@@ -1156,7 +1156,10 @@ def test_booklet_rejects_malformed_entries():
             _raises(lambda: jk_booklet.load(path), needle)
         path.write_text("booklet: same\npages: [daily]")
         (root / "booklets" / "twin.yaml").write_text("booklet: same\npages: [daily]")
-        _raises(lambda: jk_booklet.load(path), "book.yaml", "twin.yaml")
+        _raises(lambda: jk_booklet.load(path), "same", "twin.yaml")
+        for bad in ("booklet: a/b", "booklet: [a]", "booklet: .hidden"):
+            path.write_text(bad + "\npages: [daily]")
+            _raises(lambda: jk_booklet.load(path), "plain name")
 
 
 def test_booklet_sources_resolve_from_anywhere():
@@ -1246,6 +1249,9 @@ def test_watch_selects_what_to_rebuild():
         assert select_rebuild([weekly], pairs, booklets) == [(project, weekly), (project, other)]
         icon = root / "icons" / "x.svg"
         assert select_rebuild([icon], pairs, booklets) == pairs + booklets
+        # Watching one file: a sibling template rebuilds only the booklets using it.
+        assert select_rebuild([weekly], [(project, daily)], booklets) == [(project, other)]
+        assert select_rebuild([root / "booklets" / "new.yaml"], [(project, daily)], []) == []
         for broken in ("pages: 5", "pages: [{sequence: 5}]", "pages: [[1]]"):
             other.write_text(broken)
             assert referenced_documents(other) is None, broken

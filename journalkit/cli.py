@@ -282,7 +282,8 @@ def cmd_check(args) -> int:
                       all(bool(d.theme.get("font.outline", True)) for d in documents)))
     substituted = check_fonts(fonts)
     if broken:
-        print("%d booklet(s) could not be loaded; see the errors above" % broken)
+        print("%d booklet(s) could not be loaded; see the errors above" % broken,
+              file=sys.stderr)
 
     return 1 if violations or substituted or broken else 0
 
