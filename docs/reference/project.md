@@ -19,7 +19,7 @@ Every command takes `SOURCE` arguments and turns each into a project:
 |---|---|
 | nothing | the working directory |
 | a directory | that directory |
-| a YAML file inside a `templates/` or `booklets/` directory | the directory containing it |
+| a YAML file inside a `templates/` or `booklets/` directory | the directory that contains that `templates/` or `booklets/` |
 | any other YAML file | the directory the file is in |
 
 So `journalkit build ~/journals/mine/templates/daily.yaml` finds
@@ -28,7 +28,9 @@ document outside any project still builds; it just has no `modules/` or
 `icons/` of its own.
 
 `--project DIR` on `build`, `watch`, `check` and `preview` overrides the
-resolution and uses `DIR` for everything.
+resolution and uses `DIR`'s `modules/`, `icons/` and `out/`. A booklet's
+references still resolve against the documents of the project its file is
+in.
 
 ## Templates
 

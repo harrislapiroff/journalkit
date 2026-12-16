@@ -71,7 +71,8 @@ STATUS: Active
 TITLE: Repeated pages
 STATEMENT: >>>
 A page entry with ``repeat: N`` shall expand to ``N`` pages named
-``<name>-01`` … ``<name>-NN``.
+``<name>-01`` … ``<name>-NN``. ``N`` shall be a positive integer and default
+to ``1``; any other value shall be an error naming it.
 <<<
 
 [REQUIREMENT]
@@ -306,7 +307,8 @@ A booklet shall be a YAML file in a project's ``booklets/`` directory that
 collates pages defined by the project's documents into one PDF. ``booklet:``
 shall name it and its output, defaulting to the file stem, and ``pages:``
 shall list its entries in order. A booklet whose name is also a document's
-name in the same project shall be an error naming both files.
+or another booklet's name in the same project shall be an error naming
+both files.
 <<<
 RATIONALE: >>>
 A hand-bound journal is assembled from several documents (a month, then its
@@ -345,9 +347,10 @@ UID: JK-DOC-063
 STATUS: Active
 TITLE: Unknown references
 STATEMENT: >>>
-A reference to a document or template that does not exist shall be an error
-naming the booklet, the offending reference and the known documents or that
-document's templates.
+A reference to a document or template that does not exist, or to a
+document with no pages, shall be an error naming the booklet, the offending
+reference and the known documents or that document's templates. A booklet
+that places no pages shall be an error.
 <<<
 
 [REQUIREMENT]

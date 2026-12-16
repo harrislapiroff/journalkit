@@ -9,7 +9,7 @@ anything. Lengths are millimetres unless suffixed; see
 document: daily                 # name; default: the file stem
 modules: [../shared/extra.py]   # extra module files, relative to this file
 icons: [../shared/icons]        # extra icon directories, relative to this file
-vars: {weekday: ""}             # variables the pages may use, with defaults
+vars: {weekday: "", day: 0}     # variables the pages may use, with defaults
 
 page:
   size: [105, 170]              # [w, h] | {width, height} | a named size

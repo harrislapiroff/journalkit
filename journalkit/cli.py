@@ -149,6 +149,14 @@ def _pairs(args):
     return _with_project(args, sources_to_documents(args.source))
 
 
+def _error(path: Path, exc: Exception) -> None:
+    """Report a failed file, naming it once even if the message already does."""
+    message = str(exc)
+    if not message.startswith(path.name + ":"):
+        message = "%s: %s" % (path.name, message)
+    print("error: %s" % message, file=sys.stderr)
+
+
 def cmd_build(args) -> int:
     pairs = _pairs(args)
     warned = failed = False
@@ -159,7 +167,7 @@ def cmd_build(args) -> int:
                                       png=args.png, dpi=args.dpi, debug=args.debug,
                                       background=not args.no_background)
         except (ValueError, FileNotFoundError, RuntimeError) as exc:
-            print("error: %s: %s" % (template.name, exc), file=sys.stderr)
+            _error(template, exc)
             failed = True
             continue
         for message in warnings:
@@ -173,11 +181,13 @@ def cmd_build(args) -> int:
             warnings = build_booklet(booklet, out_dir, project, debug=args.debug,
                                      background=not args.no_background)
         except (ValueError, FileNotFoundError, RuntimeError) as exc:
-            print("error: %s: %s" % (booklet.name, exc), file=sys.stderr)
+            _error(booklet, exc)
             failed = True
             continue
+        from .booklet import booklet_name
+
         for message in warnings:
-            print("warning: %s: %s" % (booklet.stem, message), file=sys.stderr)
+            print("warning: %s: %s" % (booklet_name(booklet), message), file=sys.stderr)
         warned = warned or bool(warnings)
     if failed:
         return 1
@@ -190,8 +200,16 @@ def cmd_build(args) -> int:
 def cmd_watch(args) -> int:
     from .watch import watch
 
+    override = getattr(args, "project", None)
+    rescan = []
+    for source in args.source or ["."]:
+        path = Path(source).expanduser()
+        if path.is_dir():
+            found = Project.locate(path)
+            rescan.append((found, Project(Path(override).expanduser().resolve())
+                           if override else found))
     return watch(_pairs(args), Path(args.out) if args.out else None, booklets=_booklets(args),
-                 pdf=args.pdf,
+                 rescan=rescan, pdf=args.pdf,
                  png=args.png, dpi=args.dpi, debug=args.debug, interval=args.interval)
 
 
@@ -225,7 +243,7 @@ def cmd_check(args) -> int:
         try:
             booklet = jk_booklet.load(path, project)
         except (ValueError, FileNotFoundError) as exc:
-            print("%-28s error: %s" % (path.name, exc))
+            _error(path, exc)
             broken += 1
             continue
         out_dir = Path(args.out) if args.out else project.out_dir
@@ -234,6 +252,8 @@ def cmd_check(args) -> int:
                       {d.theme.get("font.family") for d in documents},
                       all(bool(d.theme.get("font.outline", True)) for d in documents)))
     substituted = check_fonts(fonts)
+    if broken:
+        print("%d booklet(s) could not be loaded; see the errors above" % broken)
 
     return 1 if violations or substituted or broken else 0
 

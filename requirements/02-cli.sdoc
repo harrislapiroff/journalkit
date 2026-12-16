@@ -249,8 +249,10 @@ TITLE: Font check
 STATEMENT: >>>
 For each document and booklet whose PDF exists, ``check`` shall assert that the PDF
 embeds no fonts when text is outlined, and that every embedded font begins
-with ``theme.font.family`` (of the document each page came from) when
-``font.outline`` is ``false``. A PDF that
+with ``theme.font.family`` when ``font.outline`` is ``false``. A booklet that cannot be loaded shall fail
+the check. A booklet's
+PDF shall embed no fonts if every document it draws from outlines its text,
+and otherwise only fonts beginning with one of those documents' families. A PDF that
 has not been built shall be reported and skipped.
 <<<
 

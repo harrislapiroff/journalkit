@@ -98,8 +98,8 @@ TITLE: Source resolution
 STATEMENT: >>>
 Every command that takes sources shall resolve each to a project: no source
 means the working directory; a directory is that project; a YAML file inside
-a ``templates/`` or ``booklets/`` directory belongs to the directory
-containing it; any other YAML file belongs to the directory it is in.
+a ``templates/`` or ``booklets/`` directory belongs to the directory that
+contains that ``templates/`` or ``booklets/`` directory; any other YAML file belongs to the directory it is in.
 <<<
 
 [REQUIREMENT]
@@ -109,7 +109,8 @@ TITLE: Project override
 STATEMENT: >>>
 ``--project DIR`` on ``build``, ``watch``, ``check`` and ``preview`` shall
 override source resolution and use ``DIR``'s ``modules/``, ``icons/`` and
-``out/``.
+``out/``. A booklet's references shall still resolve against the documents
+of the project its file is in.
 <<<
 
 [REQUIREMENT]

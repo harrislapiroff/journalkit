@@ -65,7 +65,7 @@ def _yaml_files(directory: Path) -> list[Path]:
 
 def is_booklet(path: Path) -> bool:
     """Is this YAML file a booklet rather than a document?"""
-    return Path(path).parent.name == "booklets"
+    return Path(path).resolve().parent.name == "booklets"
 
 
 @dataclass(frozen=True)

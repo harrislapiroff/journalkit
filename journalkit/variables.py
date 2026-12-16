@@ -106,6 +106,12 @@ def check_names(names, where: str) -> None:
                              % (where, name, ", ".join(BUILTINS)))
 
 
+def _check_value(value, where: str, name: str) -> None:
+    if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+        raise ValueError("%s: variable %r must be a string or a number, not %r"
+                         % (where, name, value))
+
+
 def declared(data, where: str) -> dict:
     """Read a ``vars:`` mapping of name to default value."""
     if data is None:
@@ -114,9 +120,7 @@ def declared(data, where: str) -> dict:
         raise ValueError("%s: vars must be a mapping of name to value, not %r" % (where, data))
     check_names(data, where)
     for name, value in data.items():
-        if not isinstance(value, (str, int, float)) or isinstance(value, bool):
-            raise ValueError("%s: variable %r must be a string or a number, not %r"
-                             % (where, name, value))
+        _check_value(value, where, name)
     return dict(data)
 
 
@@ -140,6 +144,8 @@ def iterations(entry: dict, where: str) -> list[dict]:
         for name, values in each.items():
             if not isinstance(values, list) or not values:
                 raise ValueError("%s: each.%s must be a non-empty list" % (where, name))
+            for value in values:
+                _check_value(value, where, name)
             lengths.add(len(values))
         if len(lengths) > 1:
             raise ValueError("%s: each lists differ in length (%s)"

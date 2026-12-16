@@ -75,6 +75,16 @@ def _read(path: Path) -> dict:
     return data
 
 
+def booklet_name(path: Path) -> str:
+    """A booklet's name without loading it: its ``booklet:`` key or stem."""
+    try:
+        data = yaml.safe_load(Path(path).read_text()) or {}
+    except (yaml.YAMLError, OSError):
+        return Path(path).stem
+    name = data.get("booklet") if isinstance(data, dict) else None
+    return str(name) if name else Path(path).stem
+
+
 def _document_name(path: Path) -> str:
     """A document's name without loading it: its ``document:`` key or stem."""
     try:
@@ -90,16 +100,23 @@ def _document_name(path: Path) -> str:
 def _split(entry) -> dict:
     """``"daily"`` / ``"daily/front"`` → the mapping form."""
     if isinstance(entry, str):
-        document, _, template = entry.partition("/")
-        return {"document": document, **({"template": template} if template else {})}
+        document, slash, template = entry.partition("/")
+        return {"document": document, **({"template": template} if slash else {})}
     return entry
 
 
 def load(path: str | Path, project: Project | None = None) -> Booklet:
-    """Read a booklet and resolve every page it places."""
+    """Read a booklet and resolve every page it places.
+
+    References resolve against the documents in the booklet's own project
+    (the directory holding its ``booklets/``); ``project``, when given, only
+    supplies the ``modules/`` and ``icons/`` those documents load with, as
+    ``--project`` does for a document.
+    """
     path = Path(path).resolve()
+    home = Project.locate(path)
     if project is None:
-        project = Project.locate(path)
+        project = home
     data = _read(path)
     unknown = sorted(set(data) - set(BOOKLET_KEYS))
     if unknown:
@@ -111,12 +128,17 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     # Documents are loaded lazily, by name, so a broken document only fails
     # the booklets that use it.
     files = {}
-    for template in project.templates():
+    for template in home.templates():
         files.setdefault(_document_name(template), template)
     if name in files:
         raise ValueError("%s (%s) has the same name as the document in %s; "
                          "their PDFs would overwrite each other"
                          % (where, path.name, files[name].name))
+    for other in home.booklets():
+        if other != path and booklet_name(other) == name:
+            raise ValueError("%s (%s) has the same name as the booklet in %s; "
+                             "their PDFs would overwrite each other"
+                             % (where, path.name, other.name))
     documents: dict[str, spec.Document] = {}
 
     def document(ref: str, label: str) -> spec.Document:
@@ -156,10 +178,16 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
             if not isinstance(children, list) or not children:
                 raise ValueError("%s: sequence must be a non-empty list" % label)
         else:
+            if not isinstance(entry["document"], (str, int)) or isinstance(entry["document"], bool):
+                raise ValueError("%s: document must be a name, not %r" % (label, entry["document"]))
             doc = document(str(entry["document"]), label)
             template = entry.get("template")
+            if template is not None and not isinstance(template, str):
+                raise ValueError("%s: template must be a name, not %r" % (label, template))
             if template is None:
                 pages = doc.pages
+                if not pages:
+                    raise ValueError("%s: document %r has no pages" % (label, doc.name))
             elif template in doc.templates:
                 pages = [doc.templates[template]]
             else:
@@ -182,6 +210,8 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     for index, entry in enumerate(entries, start=1):
         expand(entry, top, "%s: pages[%d]" % (where, index))
 
+    if not placements:
+        raise ValueError("%s: places no pages" % where)
     booklet = Booklet(name=name, source=path, project=project, placements=placements)
     booklet.warnings.extend(_consistency(placements, set_names))
     return booklet
@@ -254,14 +284,17 @@ def referenced_documents(path: Path) -> set[str] | None:
         return None
     names: set[str] = set()
 
-    def walk(entry):
-        entry = _split(entry)
-        if isinstance(entry, dict):
+    def walk(entries) -> bool:
+        if not isinstance(entries, list):
+            return False
+        for entry in entries:
+            entry = _split(entry)
+            if not isinstance(entry, dict):
+                return False
             if "document" in entry:
                 names.add(str(entry["document"]))
-            for child in entry.get("sequence") or []:
-                walk(child)
+            if "sequence" in entry and not walk(entry["sequence"]):
+                return False
+        return True
 
-    for entry in data.get("pages") or []:
-        walk(entry)
-    return names
+    return names if walk(data.get("pages")) else None

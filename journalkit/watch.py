@@ -80,14 +80,31 @@ def _affected_booklets(booklets, templates):
     affected = []
     for pair in booklets:
         refs = referenced_documents(pair[1])
-        if refs is None or refs & names:
+        if refs is None or refs & names:  # unreadable: rebuild to be safe
             affected.append(pair)
     return affected
 
 
+def select_rebuild(changed, pairs, booklets):
+    """What to rebuild after ``changed`` files changed, documents first.
+
+    Only templates and booklets changed: those templates, the booklets that
+    changed, and the booklets that use a changed template. Anything else
+    (a module, an icon, the library) can change every page: everything.
+    """
+    changed = set(changed)
+    touched = [(p, t) for p, t in pairs if t in changed]
+    touched_booklets = [(p, b) for p, b in booklets if b in changed]
+    if len(touched) + len(touched_booklets) != len(changed):
+        return list(pairs) + list(booklets)
+    extra = _affected_booklets(booklets, [t for _, t in touched])
+    return touched + [b for b in booklets if b in touched_booklets or b in extra]
+
+
 def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
           png: bool, dpi: int, debug: bool, interval: float,
-          booklets: list[tuple[Project, Path]] = ()) -> int:
+          booklets: list[tuple[Project, Path]] = (),
+          rescan: list[tuple[Project, Project]] | None = None) -> int:
     """Rebuild whenever an input file changes, until interrupted.
 
     Polls mtimes rather than using an OS watch API: the file count is in the
@@ -100,6 +117,9 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
     """
     booklets = list(booklets)
     projects = {project for project, _ in pairs} | {project for project, _ in booklets}
+    # (where to look for new files, the project they build with): the
+    # directory sources. Without it, every project is rescanned.
+    scan = rescan if rescan is not None else [(p, p) for p in projects]
     templates = [template for _, template in pairs] + [b for _, b in booklets]
     what = "svg" + (" + pdf" if pdf else "") + (" + png" if png else "")
     if booklets:
@@ -116,7 +136,7 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
         for project, template in selected:
             started = time.monotonic()
             result = run_build(template, destination(project), pdf=pdf, png=png,
-                               dpi=dpi, debug=debug)
+                               dpi=dpi, debug=debug, project=project)
             written = sum(line.startswith("wrote") for line in result.stdout.splitlines())
             _say("  %-18s %-7s %d file(s)  %4.1fs"
                  % (template.name, "ok" if result.returncode == 0 else "FAILED",
@@ -151,30 +171,18 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
                 now = settled
             seen = now
 
-            # Templates that appeared since we started join the set.
-            current = []
-            for project in projects:
-                current += [(project, t) for t in project.templates()]
-            for pair in pairs:
-                if pair not in current and pair[1].exists():
-                    current.append(pair)
-            pairs = current
-            current = []
-            for project in projects:
-                current += [(project, b) for b in project.booklets()]
-            for pair in booklets:
-                if pair not in current and pair[1].exists():
-                    current.append(pair)
-            booklets = current
+            # Templates and booklets that appeared since we started join the
+            # set — only for directory sources; a file source stays itself.
+            def refresh(known, listing):
+                current = [(project, path) for source, project in scan
+                           for path in listing(source)]
+                return current + [pair for pair in known
+                                  if pair not in current and pair[1].exists()]
 
-            touched = [(p, t) for p, t in pairs if t in changed]
-            touched_booklets = [(p, b) for p, b in booklets if b in changed]
-            if len(touched) + len(touched_booklets) == len(changed):
-                extra = _affected_booklets(booklets, [t for _, t in touched])
-                rebuild = touched + [b for b in booklets
-                                     if b in touched_booklets or b in extra]
-            else:
-                rebuild = pairs + booklets
+            pairs = refresh(pairs, Project.templates)
+            booklets = refresh(booklets, Project.booklets)
+
+            rebuild = select_rebuild(changed, pairs, booklets)
 
             _say("\n[%s] %s" % (time.strftime("%H:%M:%S"),
                                 ", ".join(p.name for p in changed[:4])

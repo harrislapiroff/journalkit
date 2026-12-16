@@ -30,7 +30,7 @@ pages:
 
 | key | | |
 |---|---|---|
-| `booklet` | string | the booklet's name; its PDF is `<booklet>.pdf`. Default: the file stem. It may not equal a document's name in the same project. |
+| `booklet` | string | the booklet's name; its PDF is `<booklet>.pdf`. Default: the file stem. It may not equal another document's or booklet's name in the same project. |
 | `vars` | mapping | values for declared variables, for every page |
 | `pages` | list | the entries, in order; required and non-empty |
 

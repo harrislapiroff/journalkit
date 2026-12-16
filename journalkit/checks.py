@@ -134,7 +134,7 @@ def check_fonts(pairs: list[tuple[Path, str, bool]], out=print) -> int:
     failed = 0
     for pdf, family, outlined in pairs:
         if not pdf.exists():
-            out("%-28s (not built — run `journalkit build --pdf`)" % pdf.name)
+            out("%-28s (not built — run `journalkit build`, with --pdf for documents)" % pdf.name)
             continue
         fonts = embedded_fonts(pdf)
         if outlined:

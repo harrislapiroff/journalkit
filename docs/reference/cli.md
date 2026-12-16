@@ -100,10 +100,11 @@ journalkit check [SOURCE ...] [--project DIR] [-o DIR]
    with outlined text (the default) the PDF embeds no fonts; with
    `font.outline: false`, every embedded `/BaseFont` (subset prefix
    stripped) begins with `theme.font.family` (spaces removed). A booklet's
-   PDF is held to the families of the documents its pages come from. A PDF
-   that has not been built is reported and skipped.
+   PDF must embed no fonts if every document it draws from outlines its
+   text, and otherwise only fonts of those documents' families. A PDF that
+   has not been built is reported and skipped.
 
-Exit 1 on any off-grid placement or substituted font.
+Exit 1 on any off-grid placement, substituted font, or booklet that cannot be loaded.
 
 ## `modules`
 

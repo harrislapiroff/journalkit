@@ -331,9 +331,14 @@ def cmd_smoke(args) -> int:
     sys.path.insert(0, str(ROOT))
     from journalkit import booklet
 
-    journal = booklet.load(EXAMPLE / "booklets" / "journal.yaml")
-    steps.append(("booklet", cmd_pages(argparse.Namespace(
-        pdf=str(OUT / ("%s.pdf" % journal.name)), expect=len(journal.placements)))))
+    try:
+        journal = booklet.load(EXAMPLE / "booklets" / "journal.yaml")
+    except (ValueError, FileNotFoundError) as exc:
+        print("booklet: %s" % exc)
+        steps.append(("booklet", 1))
+    else:
+        steps.append(("booklet", cmd_pages(argparse.Namespace(
+            pdf=str(OUT / ("%s.pdf" % journal.name)), expect=len(journal.placements)))))
 
     print("\n" + "=" * 46)
     for name, code in steps:
