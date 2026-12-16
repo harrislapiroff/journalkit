@@ -56,6 +56,11 @@ class Binding:
         proof = data.get("proof", False)
         if not isinstance(proof, bool):
             raise ValueError("%s: binding: proof must be true or false, not %r" % (where, proof))
+        if style == "sequential":
+            extra = sorted(set(data) & {"sheets_per_signature", "flip", "proof"})
+            if extra:
+                raise ValueError("%s: binding: %s only apply to style: signatures"
+                                 % (where, ", ".join(extra)))
         return cls(style=style, sheets_per_signature=sheets, flip=flip, proof=proof)
 
 
@@ -100,16 +105,37 @@ def blanks(count: int, sheets_per_signature: int | None = None) -> int:
 
 
 _ROOT = re.compile(r"<svg\b[^>]*>", re.S)
+_ID = re.compile(r"""\bid=(["'])([^"']+)\1""")
+
+
+def _prefix_ids(svg: str, prefix: str) -> str:
+    """Give every id in ``svg`` a prefix, and every reference to one.
+
+    Two pages on a sheet are one document, so an id both define (an icon's
+    gradient, a module's clip path) would otherwise resolve to whichever
+    comes first.
+    """
+    ids = {m.group(2) for m in _ID.finditer(svg)}
+    if not ids:
+        return svg
+    names = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
+    svg = re.sub(r"""\bid=(["'])(%s)\1""" % names,
+                 lambda m: "id=%s%s%s%s" % (m.group(1), prefix, m.group(2), m.group(1)), svg)
+    svg = re.sub(r"url\(\s*#(%s)\s*\)" % names, lambda m: "url(#%s%s)" % (prefix, m.group(1)), svg)
+    return re.sub(r"""(href=["'])#(%s)(["'])""" % names,
+                  lambda m: "%s#%s%s%s" % (m.group(1), prefix, m.group(2), m.group(3)), svg)
 _DECLARATION = re.compile(r"<\?xml[^>]*\?>\s*")
 
 
-def _nest(svg: str, x: float, width: float, height: float) -> str:
+def _nest(svg: str, x: float, width: float, height: float, prefix: str = "") -> str:
     """A page's SVG as an ``<svg>`` element placed at ``x`` on a sheet.
 
     The page's own root carries its size in ``mm``; nested, it must be in
     the sheet's user units (also millimetres), or it would be scaled.
     """
     svg = _DECLARATION.sub("", svg, count=1)
+    if prefix:
+        svg = _prefix_ids(svg, prefix)
     root = ('<svg xmlns="http://www.w3.org/2000/svg" x="%s" y="0" width="%s" height="%s" '
             'viewBox="0 0 %s %s">' % (fmt(x), fmt(width), fmt(height), fmt(width), fmt(height)))
     return _ROOT.sub(root, svg, count=1)
@@ -139,7 +165,7 @@ def sheet_side(side: Side, pages: list[str], width: float, height: float, *,
         lines.append('  <g transform="rotate(180 %s %s)">' % (fmt(width), fmt(height / 2)))
     for index, x in ((side.left, 0.0), (side.right, width)):
         if index is not None:
-            lines.append(_nest(pages[index], x, width, height))
+            lines.append(_nest(pages[index], x, width, height, prefix="p%d-" % (index + 1)))
     if turn:
         lines.append("  </g>")
     lines.append("</svg>")

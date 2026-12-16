@@ -101,6 +101,9 @@ are always counted in reading order, by positions and by `${page}`.
 | `flip` | `short` \| `long` | `short` | the edge your printer turns the sheet over |
 | `proof` | boolean | `false` | with `signatures`, also write the reading-order `<booklet>-pages.pdf` |
 
+`sheets_per_signature`, `flip` and `proof` apply only to `signatures`;
+giving one with `sequential` is an error.
+
 ### Sequential
 
 One PDF page per booklet page, in reading order, each at its own size: the

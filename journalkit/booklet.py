@@ -93,7 +93,8 @@ def _wants_proof(path: Path) -> bool:
     except (yaml.YAMLError, OSError):
         return False
     binding = data.get("binding") if isinstance(data, dict) else None
-    return isinstance(binding, dict) and binding.get("proof") is True
+    return (isinstance(binding, dict) and binding.get("proof") is True
+            and binding.get("style") == "signatures")
 
 
 def _document_name(path: Path) -> str:

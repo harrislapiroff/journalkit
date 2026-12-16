@@ -1315,7 +1315,9 @@ def test_binding_options_are_validated():
                             ("{style: signatures, sheets_per_signature: 0}", "positive"),
                             ("{flip: sideways}", "sideways"),
                             ("{proof: yes please}", "proof"),
-                            ("{colour: red}", "colour")):
+                            ("{colour: red}", "colour"),
+                            ("{proof: true}", "only apply to style: signatures"),
+                            ("{style: sequential, flip: long}", "flip")):
             path.write_text("binding: %s\npages: [daily]" % bad)
             _raises(lambda: jk_booklet.load(path), needle)
 
@@ -1334,6 +1336,15 @@ def test_signature_sheets_are_two_pages_wide():
     assert svg.count("<rect/>") == 1, "a blank half draws nothing"
     assert "rotate(180" not in svg
     assert "rotate(180 95 86)" in sheet_side(Side(0, 1), [page, page], 95, 172, turn=True)
+
+    # Two pages defining the same id stay apart on one sheet.
+    shared = page.replace("<rect/>", '<defs><linearGradient id="g"/></defs>'
+                          '<rect fill="url(#g)"/><use href="#g"/>')
+    svg = sheet_side(Side(0, 1), [shared, shared], 95, 172)
+    ids = re.findall(r'id="([^"]+)"', svg)
+    assert len(ids) == 2 and len(set(ids)) == 2, ids
+    for name in ids:
+        assert "url(#%s)" % name in svg and 'href="#%s"' % name in svg
 
 
 def test_signatures_need_one_page_size():

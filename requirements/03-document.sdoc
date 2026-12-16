@@ -546,7 +546,8 @@ TITLE: Binding style
 STATEMENT: >>>
 A booklet's ``binding.style`` shall be ``sequential`` (the default) or
 ``signatures``; any other value, or an unknown key under ``binding``, shall
-be an error naming it.
+be an error naming it. ``sheets_per_signature``, ``flip`` and ``proof``
+apply only to signatures; giving one with ``sequential`` shall be an error.
 <<<
 
 [REQUIREMENT]
@@ -583,7 +584,9 @@ In a signature of ``n`` pages (``n`` a multiple of four), counting its pages
 and sheets from 1, sheet ``k`` shall carry pages ``n − 2k + 2`` (left) and
 ``2k − 1`` (right) on its front, and ``2k`` (left) and ``n − 2k + 1``
 (right) on its back, so that the folded signature reads in order with
-every recto to the right of the fold.
+every recto to the right of the fold. SVG ids of the two pages on a sheet
+shall be kept apart, so a reference on one page never resolves to the
+other page's definition.
 <<<
 
 [REQUIREMENT]
