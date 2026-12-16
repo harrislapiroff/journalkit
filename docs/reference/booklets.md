@@ -39,6 +39,7 @@ pages:
 | `vars` | mapping | values for declared variables, for every page |
 | `binding` | mapping | how pages are laid out in the PDF; see [binding](#binding) |
 | `pages` | list | the entries, in order; required and non-empty |
+| `x-…` | anything | ignored, so YAML anchors can live there: `x-week: &week [weekly, daily]` |
 
 ### Entries
 
@@ -83,8 +84,9 @@ Pages that warn are still placed. `--strict` makes any warning fatal.
 
 A reference to a document or template that does not exist, a `repeat` that
 is not a positive integer, `each` with lists of different lengths or
-combined with `repeat`, an unknown key, a booklet named like a document or
-another booklet, and an invalid `binding` are errors naming the booklet and
+combined with `repeat`, an unknown key, a PDF or proof that would overwrite
+another's (a document's, a booklet's or a proof's), and an invalid `binding`
+are errors naming the booklet and
 the offending value.
 
 ## Binding
@@ -163,7 +165,8 @@ the text it will actually draw.
 
 A string that is exactly one reference with no format, such as
 `count: ${n}`, takes the value's own type, so a number stays a number.
-Whole-value theme references (`$theme.ink`) are unaffected.
+Whole-value theme references (`$theme.ink`) are unaffected. Variables can't
+be used in a document's or page's `theme:`; that is an error.
 
 ### Built-in variables
 

@@ -219,7 +219,8 @@ STATEMENT: >>>
 ``journalkit check`` shall verify, by driving the layout engine, that every
 module placement on every page, recursively through containers, lies on the
 document's module grid, and exit ``1`` if any does not. Booklets add no
-pages of their own and shall need no grid check beyond their documents'.
+pages of their own; a booklet given as a source shall be checked through
+the documents it draws from.
 <<<
 RATIONALE: >>>
 Module placement on the grid is the invariant the whole layout rests on;
@@ -248,7 +249,8 @@ UID: JK-CLI-042
 STATUS: Active
 TITLE: Font check
 STATEMENT: >>>
-For each document and booklet whose PDF exists, ``check`` shall assert that the PDF
+For each document and booklet whose PDF exists, and each booklet proof,
+``check`` shall assert that the PDF
 embeds no fonts when text is outlined, and that every embedded font begins
 with ``theme.font.family`` when ``font.outline`` is ``false``. A booklet that cannot be loaded shall fail
 the check. A booklet's

@@ -41,12 +41,19 @@ def svg_to_pdf(svg_paths: list[Path], out_pdf: Path) -> None:
         raise RuntimeError("inkscape not found on PATH; install it or drop --pdf")
 
     with tempfile.TemporaryDirectory() as tmp:
-        parts = []
+        # One Inkscape process for every page: starting it is most of the
+        # cost of a page. Given several files and no --export-filename, it
+        # writes each beside its input, so the inputs are copied in first.
+        sources = []
         for index, svg in enumerate(svg_paths):
-            part = Path(tmp) / ("%03d.pdf" % index)
-            _run([inkscape, "--export-type=pdf", "--export-area-page",
-                  "--export-filename=%s" % part, str(svg)])
-            parts.append(part)
+            source = Path(tmp) / ("%04d.svg" % index)
+            shutil.copyfile(svg, source)
+            sources.append(source)
+        _run([inkscape, "--export-type=pdf", "--export-area-page"] + [str(s) for s in sources])
+        parts = [source.with_suffix(".pdf") for source in sources]
+        missing = [p.name for p in parts if not p.exists()]
+        if missing:
+            raise RuntimeError("inkscape wrote no PDF for %s" % ", ".join(missing))
 
         if len(parts) == 1:
             shutil.copyfile(parts[0], out_pdf)
@@ -254,9 +261,22 @@ def cmd_preview(args) -> int:
 def cmd_check(args) -> int:
     from .checks import check_fonts, check_grid
 
+    from . import booklet as jk_booklet
+
     pairs = _pairs(args)
+    booklets, broken = [], 0
+    for project, path in _booklets(args):
+        try:
+            booklets.append((project, jk_booklet.load(path, project)))
+        except (ValueError, FileNotFoundError) as exc:
+            _error(path, exc)
+            broken += 1
+    # A booklet given on its own is checked through the documents it uses.
+    sources = [template for _, template in pairs]
+    for _, booklet in booklets:
+        sources += [d.source for d in booklet.documents() if d.source not in sources]
     print("== module grid ==")
-    violations = check_grid([template for _, template in pairs])
+    violations = check_grid(sources)
 
     print("\n== embedded fonts ==")
     fonts = []
@@ -265,21 +285,16 @@ def cmd_check(args) -> int:
         out_dir = Path(args.out) if args.out else project.out_dir
         fonts.append((out_dir / ("%s.pdf" % document.name), document.theme.get("font.family"),
                       bool(document.theme.get("font.outline", True))))
-    broken = 0
-    for project, path in _booklets(args):
-        from . import booklet as jk_booklet
-
-        try:
-            booklet = jk_booklet.load(path, project)
-        except (ValueError, FileNotFoundError) as exc:
-            _error(path, exc)
-            broken += 1
-            continue
+    for project, booklet in booklets:
         out_dir = Path(args.out) if args.out else project.out_dir
         documents = booklet.documents()
-        fonts.append((out_dir / ("%s.pdf" % booklet.name),
-                      {d.theme.get("font.family") for d in documents},
-                      all(bool(d.theme.get("font.outline", True)) for d in documents)))
+        families = {d.theme.get("font.family") for d in documents}
+        outlined = all(bool(d.theme.get("font.outline", True)) for d in documents)
+        names = [booklet.name]
+        if booklet.binding.style == "signatures" and booklet.binding.proof:
+            names.append(jk_booklet.proof_name(booklet.name))
+        for name in names:
+            fonts.append((out_dir / ("%s.pdf" % name), families, outlined))
     substituted = check_fonts(fonts)
     if broken:
         print("%d booklet(s) could not be loaded; see the errors above" % broken,

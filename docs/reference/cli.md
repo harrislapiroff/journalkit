@@ -95,9 +95,9 @@ journalkit check [SOURCE ...] [--project DIR] [-o DIR]
 1. **Grid.** Every module placement in every page, recursively through
    containers, lies on the document's module grid. A page whose content
    rectangle is itself off the lattice is noted and its placements are
-   checked relative to it. Booklets add no pages of their own, so they need
-   no grid check beyond their documents'.
-2. **Fonts.** For each document and booklet whose PDF exists in the output directory:
+   checked relative to it. Booklets add no pages of their own; a booklet
+   given as `SOURCE` is checked through the documents it uses.
+2. **Fonts.** For each document and booklet whose PDF exists in the output directory, and each booklet's proof:
    with outlined text (the default) the PDF embeds no fonts; with
    `font.outline: false`, every embedded `/BaseFont` (subset prefix
    stripped) begins with `theme.font.family` (spaces removed). A booklet's

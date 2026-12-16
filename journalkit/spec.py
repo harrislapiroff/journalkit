@@ -206,6 +206,8 @@ def load(path: str | Path, project: Project | None = None) -> Document:
     templates = data.get("templates", {}) or {}
     where = path.name
     document_vars = declared(data.get("vars"), "%s: vars" % where)
+    if references(data.get("theme") or {}):
+        raise ValueError("%s: variables can't be used in the document's theme" % where)
     shared_decorations = data.get("decorations", []) or []
 
     def make_page(name, template_name, merged, values) -> PageSpec:
@@ -231,6 +233,9 @@ def load(path: str | Path, project: Project | None = None) -> Document:
             used = references([page.content, page.decorations, shared_decorations])
         except ValueError as exc:
             raise ValueError("%s: page %s: %s" % (where, name, exc)) from None
+        if references(page.theme or {}):
+            raise ValueError("%s: page %s: variables can't be used in a page's theme; "
+                             "set them in module text instead" % (where, name))
         unknown = sorted(used - set(BUILTINS) - set(values))
         if unknown:
             raise ValueError("%s: page %s uses undeclared variable(s) %s (declared: %s; "

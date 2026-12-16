@@ -87,6 +87,15 @@ def booklet_name(path: Path) -> str:
     return str(name) if name else Path(path).stem
 
 
+def _wants_proof(path: Path) -> bool:
+    try:
+        data = yaml.safe_load(Path(path).read_text()) or {}
+    except (yaml.YAMLError, OSError):
+        return False
+    binding = data.get("binding") if isinstance(data, dict) else None
+    return isinstance(binding, dict) and binding.get("proof") is True
+
+
 def _document_name(path: Path) -> str:
     """A document's name without loading it: its ``document:`` key or stem."""
     try:
@@ -120,10 +129,15 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     if project is None:
         project = home
     data = _read(path)
-    unknown = sorted(set(data) - set(BOOKLET_KEYS))
+    # Keys starting with "x-" are free for YAML anchors to live under.
+    unknown = sorted(str(k) for k in set(data) - set(BOOKLET_KEYS)
+                     if not str(k).startswith("x-"))
     if unknown:
-        raise ValueError("%s: unknown key(s) %s (known: %s)"
-                         % (path.name, ", ".join(unknown), ", ".join(BOOKLET_KEYS)))
+        hint = ""
+        if {"templates", "page", "document"} & set(unknown):
+            hint = "; is this a document? Documents go in templates/"
+        raise ValueError("%s: unknown key(s) %s (known: %s, and x-… for anchors)%s"
+                         % (path.name, ", ".join(unknown), ", ".join(BOOKLET_KEYS), hint))
     name = data.get("booklet") or path.stem
     if (isinstance(name, bool) or not isinstance(name, (str, int))
             or any(c in str(name) for c in "/\\") or str(name).startswith(".")):
@@ -143,7 +157,16 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
                          "their PDFs would overwrite each other"
                          % (path.name, where, files[name].name))
     for other in home.booklets():
-        if other != path and booklet_name(other) == name:
+        if other == path:
+            continue
+        other_name = booklet_name(other)
+        if binding.proof and other_name == proof_name(name):
+            raise ValueError("%s: %s's proof %s.pdf would overwrite the booklet in %s"
+                             % (path.name, where, proof_name(name), other.name))
+        if name == proof_name(other_name) and _wants_proof(other):
+            raise ValueError("%s: %s would overwrite the proof of the booklet in %s"
+                             % (path.name, where, other.name))
+        if other_name == name:
             raise ValueError("%s: %s has the same name as the booklet in %s; "
                              "their PDFs would overwrite each other"
                              % (path.name, where, other.name))
@@ -285,7 +308,11 @@ def render(booklet: Booklet, *, debug: bool = False,
             renderer = renderers[doc.name] = Renderer(doc, debug=debug, background=background)
         variables = renderer.variables(placement.page, position, total, booklet.name,
                                        placement.values)
-        canvas, _ = renderer.render_page(placement.page, variables)
+        try:
+            canvas, _ = renderer.render_page(placement.page, variables)
+        except ValueError as exc:
+            raise ValueError("booklet %s: page %d (%s): %s"
+                             % (booklet.name, position, placement.label, exc)) from None
         title = "%s / %s / %s" % (booklet.name, doc.name, placement.page.name)
         out.append(("%03d-%s-%s" % (position, doc.name, placement.page.name),
                     canvas.to_svg(title)))
