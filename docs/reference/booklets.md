@@ -132,6 +132,8 @@ pages from 1:
 So a 16-page signature's outer sheet carries 16 | 1 on its front and 2 | 15
 on its back, and every recto lands to the right of the fold.
 
+![A 12-page signature: sheet 1 carries 12 | 1 and 2 | 11, sheet 2 10 | 3 and 4 | 9, sheet 3 8 | 5 and 6 | 7; folded and nested they read 1 to 12.](../assets/diagrams/signature.svg){ .diagram }
+
 Signatures split the pages into runs of `4 × sheets_per_signature`; the last
 takes only as many sheets as it needs. If the page count is not a multiple
 of four, blank pages are added at the end of the last signature, and the
@@ -150,6 +152,8 @@ which is right for printing double-sided with "flip on short edge", the
 usual setting for booklets. If your printer only turns pages over the long
 edge, `flip: long` turns the back of every sheet 180° so it comes out the
 right way up.
+
+![With flip: short the printer turns the sheet over its short edge and the back is drawn upright; with flip: long it turns over the long edge and the back is drawn upside down.](../assets/diagrams/flip.svg){ .diagram }
 
 **Proof.** Imposed sheets are hard to proofread. `proof: true` also writes
 `<booklet>-pages.pdf`, the same pages in reading order.

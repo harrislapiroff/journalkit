@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 238" width="600" height="238" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<title>Three sheets folded into a 12-page signature</title>
+<rect width="600" height="238" rx="8" fill="#ffffff"/>
+<text x="115" y="26" font-size="11" text-anchor="middle" fill="#8a8587" font-weight="400">front</text>
+<text x="235" y="26" font-size="11" text-anchor="middle" fill="#8a8587" font-weight="400">back</text>
+<text x="20" y="68" font-size="10" text-anchor="start" fill="#8a8587" font-weight="400">sheet 1</text>
+<rect x="81" y="40" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="98" y="68.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">12</text>
+<rect x="115" y="40" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="132" y="68.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">1</text>
+<line x1="115" y1="36" x2="115" y2="92" stroke="#c1121f" stroke-width="1.2" stroke-dasharray="3 2"/>
+<rect x="201" y="40" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="218" y="68.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">2</text>
+<rect x="235" y="40" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="252" y="68.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">11</text>
+<line x1="235" y1="36" x2="235" y2="92" stroke="#c1121f" stroke-width="1.2" stroke-dasharray="3 2"/>
+<text x="20" y="134" font-size="10" text-anchor="start" fill="#8a8587" font-weight="400">sheet 2</text>
+<rect x="81" y="106" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="98" y="134.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">10</text>
+<rect x="115" y="106" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="132" y="134.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">3</text>
+<line x1="115" y1="102" x2="115" y2="158" stroke="#c1121f" stroke-width="1.2" stroke-dasharray="3 2"/>
+<rect x="201" y="106" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="218" y="134.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">4</text>
+<rect x="235" y="106" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="252" y="134.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">9</text>
+<line x1="235" y1="102" x2="235" y2="158" stroke="#c1121f" stroke-width="1.2" stroke-dasharray="3 2"/>
+<text x="20" y="200" font-size="10" text-anchor="start" fill="#8a8587" font-weight="400">sheet 3</text>
+<rect x="81" y="172" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="98" y="200.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">8</text>
+<rect x="115" y="172" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="132" y="200.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">5</text>
+<line x1="115" y1="168" x2="115" y2="224" stroke="#c1121f" stroke-width="1.2" stroke-dasharray="3 2"/>
+<rect x="201" y="172" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="218" y="200.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">6</text>
+<rect x="235" y="172" width="34" height="48" fill="#ffffff" stroke="#231F20" stroke-width="1.2"/>
+<text x="252" y="200.55" font-size="13" text-anchor="middle" fill="#231F20" font-weight="600">7</text>
+<line x1="235" y1="168" x2="235" y2="224" stroke="#c1121f" stroke-width="1.2" stroke-dasharray="3 2"/>
+<path d="M 510 64 L 400 64 A 66 66 0 0 0 400 196 L 510 196" fill="none" stroke="#231F20" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M 510 86 L 400 86 A 44 44 0 0 0 400 174 L 510 174" fill="none" stroke="#231F20" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M 510 108 L 400 108 A 22 22 0 0 0 400 152 L 510 152" fill="none" stroke="#231F20" stroke-width="1.4" stroke-linecap="round"/>
+<text x="455" y="26" font-size="11" text-anchor="middle" fill="#8a8587" font-weight="400">folded and nested</text>
+<text x="520" y="68" font-size="11" text-anchor="start" fill="#231F20" font-weight="600">1 · 2</text>
+<text x="520" y="200" font-size="11" text-anchor="start" fill="#231F20" font-weight="600">11 · 12</text>
+<text x="520" y="90" font-size="11" text-anchor="start" fill="#231F20" font-weight="600">3 · 4</text>
+<text x="520" y="178" font-size="11" text-anchor="start" fill="#231F20" font-weight="600">9 · 10</text>
+<text x="520" y="112" font-size="11" text-anchor="start" fill="#231F20" font-weight="600">5 · 6</text>
+<text x="520" y="156" font-size="11" text-anchor="start" fill="#231F20" font-weight="600">7 · 8</text>
+<text x="328" y="134" font-size="10" text-anchor="end" fill="#c1121f" font-weight="400">fold</text>
+</svg>
