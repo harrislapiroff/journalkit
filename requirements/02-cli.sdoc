@@ -177,9 +177,11 @@ TITLE: Minimal rebuild
 STATEMENT: >>>
 A changed template shall rebuild only that template and the booklets that
 refer to it; a changed booklet shall rebuild only that booklet; a changed
-template or booklet that is not being built (a sibling of a file source, or
-one just deleted) shall rebuild only the booklets that refer to its
-document; any other change (a module, an icon, the library) shall rebuild
+template or booklet that is not being built (a sibling of a file source)
+shall rebuild only the booklets that refer to its document; a deleted
+template, or one whose document was renamed, shall rebuild every booklet
+that refers to a document no template now defines, or every booklet if its
+old name cannot be known; any other change (a module, an icon, the library) shall rebuild
 all of them. Warnings shall be printed under the file that produced
 them.
 <<<
@@ -224,7 +226,7 @@ STATEMENT: >>>
 module placement on every page, recursively through containers, lies on the
 document's module grid, and exit ``1`` if any does not. Booklets add no
 pages of their own; a booklet given as a source shall be checked through
-the documents it draws from.
+the documents it draws from, as each builds on its own.
 <<<
 RATIONALE: >>>
 Module placement on the grid is the invariant the whole layout rests on;

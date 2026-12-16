@@ -1264,6 +1264,9 @@ def test_watch_selects_what_to_rebuild():
         # A deleted template took its document name with it: every booklet rebuilds.
         gone = root / "templates" / "gone.yaml"
         assert select_rebuild([gone], pairs, booklets) == booklets
+        # Renaming a document rebuilds the booklets left using its old name.
+        weekly.write_text(SPREAD % {"name": "wk", "size": "a6"})
+        assert (project, other) in select_rebuild([weekly], pairs, booklets)
 
 
 # -------------------------------------------------------------------------- binding
@@ -1439,6 +1442,8 @@ def test_a_template_must_be_a_mapping():
     with tempfile.TemporaryDirectory() as tmp:
         path = _document("templates: {a: {}, b: notadict}\npages: [a]", Path(tmp))
         _raises(lambda: spec.load(path), "template b", "mapping")
+        path = _document("vars: {m: 5}\ntemplates: {a: {margins: {top: '${m}'}}}", Path(tmp))
+        _raises(lambda: spec.load(path), "page a", "margins")
 
 
 def test_variables_are_refused_in_a_theme():
@@ -1467,6 +1472,16 @@ pages: [daily]
         other.write_text("booklet: book-pages\npages: [daily]")
         _raises(lambda: jk_booklet.load(path), "book-pages", "other.yaml")
         _raises(lambda: jk_booklet.load(other), "proof", "book.yaml")
+        # A document named by a number works as a bare entry too.
+        (path.parent.parent / "templates" / "2026.yaml").write_text(
+            SPREAD % {"name": 2026, "size": "a6"})
+        other.write_text("booklet: year\npages: [2026]")
+        assert len(jk_booklet.load(other).placements) == 2
+        # Case-insensitive file systems would merge Daily.pdf and daily.pdf.
+        other.write_text("booklet: Daily\npages: [daily]")
+        _raises(lambda: jk_booklet.load(other), "Daily", "daily.yaml")
+        other.write_text("booklet: BOOK-Pages\npages: [daily]")
+        _raises(lambda: jk_booklet.load(path), "proof", "other.yaml")
 
 
 def test_booklet_keys_and_errors_help():

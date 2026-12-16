@@ -211,6 +211,10 @@ def load(path: str | Path, project: Project | None = None) -> Document:
     shared_decorations = data.get("decorations", []) or []
 
     def make_page(name, template_name, merged, values) -> PageSpec:
+        for key in ("side", "orientation", "margins", "gap"):
+            if references(merged.get(key)):
+                raise ValueError("%s: page %s: variables can't be used in %s; "
+                                 "set them in module text instead" % (where, name, key))
         orientation = merged.get("orientation", "portrait")
         if orientation not in ORIENTATIONS:
             raise ValueError("%s: unknown orientation %r (known: %s)"

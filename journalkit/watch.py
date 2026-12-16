@@ -77,10 +77,19 @@ def _affected_booklets(booklets, templates):
     stale PDF.
     """
     names = {_document_name(t) for t in templates}
+    defined = {}  # per home project: the document names its templates define
     affected = []
     for pair in booklets:
         refs = referenced_documents(pair[1])
         if refs is None or refs & names:  # unreadable: rebuild to be safe
+            affected.append(pair)
+            continue
+        # A renamed document leaves booklets pointing at its old name: rebuild
+        # them, so their error replaces a stale PDF.
+        home = Project.locate(pair[1])
+        if home.root not in defined:
+            defined[home.root] = {_document_name(t) for t in home.templates()}
+        if refs - defined[home.root]:
             affected.append(pair)
     return affected
 
@@ -133,6 +142,9 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
     # Directory sources are watched too: with --project they are not the
     # project the files build with, but new files appear there.
     watched = projects | {source for source, _ in scan}
+    # A booklet resolves its documents from its own project, whatever
+    # --project says, so that project's templates are watched too.
+    watched |= {Project.locate(b) for _, b in booklets}
     templates = [template for _, template in pairs] + [b for _, b in booklets]
     what = "svg" + (" + pdf" if pdf else "") + (" + png" if png else "")
     if booklets:

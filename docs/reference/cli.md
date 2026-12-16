@@ -63,8 +63,10 @@ built here as in `build`. Watches each project's `templates/`, `booklets/`,
 `modules/` and `icons/`, and the installed `journalkit` package. A changed
 template rebuilds only that template and the booklets that refer to it; a
 changed booklet rebuilds only that booklet; a template or booklet that isn't
-being built (a sibling of a file you named, or one just deleted) rebuilds
-only the booklets that use its document; any other change (a module, an
+being built (a sibling of a file you named) rebuilds only the booklets that
+use its document; deleting a template rebuilds every booklet, and renaming a
+document rebuilds the booklets left referring to the old name; any other
+change (a module, an
 icon) rebuilds all of them. For a directory source, templates and booklets
 that appear while watching are picked up; a file source stays that file.
 
@@ -99,7 +101,8 @@ journalkit check [SOURCE ...] [--project DIR] [-o DIR]
    containers, lies on the document's module grid. A page whose content
    rectangle is itself off the lattice is noted and its placements are
    checked relative to it. Booklets add no pages of their own; a booklet
-   given as `SOURCE` is checked through the documents it uses.
+   given as `SOURCE` is checked through the documents it uses, page by page
+   as each document builds on its own (with its own variable values).
 2. **Fonts.** For each document and booklet whose PDF exists in the output directory, and each booklet's proof:
    with outlined text (the default) the PDF embeds no fonts; with
    `font.outline: false`, every embedded `/BaseFont` (subset prefix

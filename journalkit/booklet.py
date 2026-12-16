@@ -111,6 +111,8 @@ def _document_name(path: Path) -> str:
 
 def _split(entry) -> dict:
     """``"daily"`` / ``"daily/front"`` → the mapping form."""
+    if isinstance(entry, int) and not isinstance(entry, bool):
+        entry = str(entry)
     if isinstance(entry, str):
         document, slash, template = entry.partition("/")
         return {"document": document, **({"template": template} if slash else {})}
@@ -157,27 +159,31 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     files = {}
     for template in home.templates():
         files.setdefault(_document_name(template), template)
-    if name in files:
+    # Output names are compared without case: macOS and Windows file systems
+    # ignore it, so Journal.pdf and journal.pdf are one file there.
+    outputs = {n.casefold(): f for n, f in files.items()}
+    if name.casefold() in outputs:
         raise ValueError("%s: %s has the same name as the document in %s; "
                          "their PDFs would overwrite each other"
-                         % (path.name, where, files[name].name))
+                         % (path.name, where, outputs[name.casefold()].name))
     for other in home.booklets():
         if other == path:
             continue
-        other_name = booklet_name(other)
-        if binding.proof and other_name == proof_name(name):
+        other_name = booklet_name(other).casefold()
+        if binding.proof and other_name == proof_name(name).casefold():
             raise ValueError("%s: %s's proof %s.pdf would overwrite the booklet in %s"
                              % (path.name, where, proof_name(name), other.name))
-        if name == proof_name(other_name) and _wants_proof(other):
+        if name.casefold() == proof_name(other_name) and _wants_proof(other):
             raise ValueError("%s: %s would overwrite the proof of the booklet in %s"
                              % (path.name, where, other.name))
-        if other_name == name:
+        if other_name == name.casefold():
             raise ValueError("%s: %s has the same name as the booklet in %s; "
                              "their PDFs would overwrite each other"
                              % (path.name, where, other.name))
-    if binding.proof and proof_name(name) in files:
-        raise ValueError("%s: its proof %s.pdf would overwrite the PDF of the document in %s"
-                         % (where, proof_name(name), files[proof_name(name)].name))
+    if binding.proof and proof_name(name).casefold() in outputs:
+        raise ValueError("%s: %s's proof %s.pdf would overwrite the PDF of the document in %s"
+                         % (path.name, where, proof_name(name),
+                            outputs[proof_name(name).casefold()].name))
     documents: dict[str, spec.Document] = {}
 
     def document(ref: str, label: str) -> spec.Document:
