@@ -26,7 +26,9 @@ TITLE: Example project
 STATEMENT: >>>
 ``examples/journal/`` shall be a complete multi-document project exercising
 both grids, mirroring, the habit tracker, a landscape page, the month grid,
-packaged icons and a booklet that repeats a page and a sequence of pages. It shall build without errors and pass
+packaged icons, a page number drawn from the ``page`` variable, and a
+booklet that repeats a page and a sequence of pages and sets a variable
+with ``as`` or ``each``. It shall build without errors and pass
 ``journalkit check``.
 <<<
 

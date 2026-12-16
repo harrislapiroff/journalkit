@@ -191,7 +191,7 @@ TITLE: Preview from stdin
 STATEMENT: >>>
 ``journalkit preview`` shall read a ``content:`` list of modules from
 standard input, render it into a throwaway 105 × 170 mm recto with a 2.5 mm
-module grid, 5 mm dots and the default theme, and write
+module grid, 5 mm dots, the default theme and only the built-in variables, and write
 ``<project>/out/preview/preview-01-preview.svg`` and ``.png`` (``--dpi``
 default 150).
 <<<

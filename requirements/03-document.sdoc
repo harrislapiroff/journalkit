@@ -394,3 +394,131 @@ RELATIONS:
   VALUE: JK-DOC-022
 
 [[/SECTION]]
+
+[[SECTION]]
+TITLE: Variables
+
+[TEXT]
+STATEMENT: >>>
+Variables put values that depend on where a page is printed (its page
+number, its place in a repeat) into the page's text. Every page must still
+build on its own, so a template declares the variables it uses, with
+defaults, and a booklet only supplies values.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-070
+STATUS: Active
+TITLE: Variable references
+STATEMENT: >>>
+Any string value in a module or decoration spec, at any depth, may contain
+``${name}``, replaced by the value of variable ``name`` before the page is
+laid out. ``${name:spec}`` shall format the value with a Python format
+specification (``${page:02d}``), and ``$${`` shall write a literal ``${``.
+A whole-value ``$theme.`` reference (JK-THM-003) shall be unaffected.
+<<<
+RATIONALE: >>>
+Substituting before layout means a module measures the text it will
+actually draw, and modules need no knowledge of variables.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-071
+STATUS: Active
+TITLE: Built-in variables
+STATEMENT: >>>
+Every page shall have the variables ``page`` (its 1-based position in the
+output being built), ``pages`` (the number of pages in that output),
+``document`` (its document's name) and ``booklet`` (the booklet's name, or
+an empty string outside a booklet). The output is the booklet when the page
+is built as part of one, and its document otherwise, so the same page may
+carry a different ``page`` in each. These names shall be reserved:
+declaring or setting one shall be an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-072
+STATUS: Active
+TITLE: Declared variables
+STATEMENT: >>>
+A document's ``vars:`` and a template's ``vars:`` shall declare variables as
+a mapping of name to default value (a string or a number). A template's
+declaration shall override the document's default, and an entry in the
+document's ``pages`` list may set ``vars:`` to override both for the pages
+it produces.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-073
+STATUS: Active
+TITLE: Undeclared variables are errors
+STATEMENT: >>>
+A reference to a variable that is neither built in nor declared by the
+page's document or template shall be an error naming the variable, the page
+and the file, whether or not a booklet would supply a value. An entry in a
+document's ``pages`` list that sets an undeclared variable shall be the same
+error.
+<<<
+RATIONALE: >>>
+Declaring with a default keeps every document buildable on its own, by
+``build``, ``watch`` and ``preview`` alike, and turns a misspelt name into
+an error instead of a blank on the printed page.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-074
+STATUS: Active
+TITLE: Booklets supply values
+STATEMENT: >>>
+A booklet's ``vars:``, and ``vars:`` on any of its entries or sequences,
+shall set variables for the pages they place. A value shall apply only to
+pages whose document or template declares that variable. The value nearest
+the page shall win, in this order from lowest to highest: document default,
+template default, document page entry, booklet ``vars:``, then booklet
+entries and sequences from outermost to innermost. A booklet value that no
+page in the booklet declares shall be a warning naming it.
+<<<
+RATIONALE: >>>
+One booklet may mix documents that declare different variables, so a value
+that one page does not use is not an error; a value that no page uses is
+most likely a misspelling.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-072
+
+[REQUIREMENT]
+UID: JK-DOC-075
+STATUS: Active
+TITLE: Loop variables
+STATEMENT: >>>
+An entry with ``repeat: N``, in a document's ``pages`` list or in a
+booklet, may give ``as: <name>`` to set variable ``<name>`` to ``1`` …
+``N`` for each repetition. The variable shall follow JK-DOC-073 and
+JK-DOC-074 like any other value the entry sets.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-012
+- TYPE: Parent
+  VALUE: JK-DOC-064
+
+[REQUIREMENT]
+UID: JK-DOC-076
+STATUS: Active
+TITLE: Repeating over values
+STATEMENT: >>>
+An entry in a document's ``pages`` list or in a booklet may give
+``each: {<name>: [<value>, ...]}`` instead of ``repeat``, to place what it
+refers to once per value with ``<name>`` set to that value. Several names
+shall be stepped together and their lists shall be the same length. Giving
+both ``each`` and ``repeat``, or lists of different lengths, shall be an
+error. In a document, the pages it produces shall be named as for
+``repeat`` (JK-DOC-012).
+<<<
+RATIONALE: >>>
+Month names, weekday names and the like are values, not counts; without
+this they would need one entry per value.
+<<<
+
+[[/SECTION]]
