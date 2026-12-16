@@ -104,6 +104,9 @@ def select_rebuild(changed, pairs, booklets):
            for p in others):
         return list(pairs) + list(booklets)
     stray = [p for p in others if p.parent.name == "templates"]
+    if any(not p.exists() for p in stray):
+        # Its `document:` name went with it, so any booklet may have used it.
+        return touched + list(booklets)
     extra = _affected_booklets(booklets, [t for _, t in touched] + stray)
     return touched + [b for b in booklets if b in touched_booklets or b in extra]
 
@@ -193,7 +196,10 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
             booklets = refresh(booklets, Project.booklets)
             templates = [t for _, t in pairs] + [b for _, b in booklets]
 
-            rebuild = select_rebuild(changed, pairs, booklets)
+            try:
+                rebuild = select_rebuild(changed, pairs, booklets)
+            except Exception:  # never let working out the scope stop the watcher
+                rebuild = list(pairs) + list(booklets)
 
             _say("\n[%s] %s" % (time.strftime("%H:%M:%S"),
                                 ", ".join(p.name for p in changed[:4])

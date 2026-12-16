@@ -252,6 +252,9 @@ def load(path: str | Path, project: Project | None = None) -> Document:
     template_pages = {}
     for template_name, template in templates.items():
         template = template or {}
+        if not isinstance(template, dict):
+            raise ValueError("%s: template %s must be a mapping, not %r"
+                             % (where, template_name, template))
         template_pages[template_name] = make_page(
             template_name, template_name,
             {k: v for k, v in template.items() if k != "vars"}, template_vars(template_name))

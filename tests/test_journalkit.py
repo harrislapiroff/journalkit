@@ -1257,6 +1257,13 @@ def test_watch_selects_what_to_rebuild():
             assert referenced_documents(other) is None, broken
             assert (project, other) in select_rebuild([daily], pairs, booklets), \
                 "an unreadable booklet is rebuilt rather than crashing the watcher"
+        other.write_text("pages: [weekly]")
+        # A template that won't decode is read by its stem, not fatal.
+        weekly.write_bytes(b"document: weekly\n# caf\xe9\n")
+        assert (project, other) in select_rebuild([weekly], pairs, booklets)
+        # A deleted template took its document name with it: every booklet rebuilds.
+        gone = root / "templates" / "gone.yaml"
+        assert select_rebuild([gone], pairs, booklets) == booklets
 
 
 # -------------------------------------------------------------------------- binding
@@ -1409,15 +1416,29 @@ def test_zero_is_a_value_not_an_absence():
     page = """
 vars: {n: 0}
 templates:
-  t: {content: [{type: box, height: 10, label: "%s"}, {type: habit_grid, habits: ["%s"]}]}
+  t:
+    content:
+      - {type: box, height: 10, label: "%s"}
+      - {type: habit_grid, habits: ["%s"]}
+      - {type: fields, columns: ["%s"]}
+      - {type: checklist, rows: 1, labels: ["%s"]}
 """
     with tempfile.TemporaryDirectory() as tmp:
         counts = []
         for text in ("${n}", "0"):
-            document = spec.load(_document(page % (text, text), Path(tmp)))
+            document = spec.load(_document(page % ((text,) * 4), Path(tmp)))
             svg = Renderer(document).render_all()[0][1]
             counts.append(svg.count("<path"))
         assert counts[0] == counts[1], "a variable holding 0 draws as the text 0"
+
+
+def test_a_template_must_be_a_mapping():
+    """@relation(JK-DOC-011, scope=function)"""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _document("templates: {a: {}, b: notadict}\npages: [a]", Path(tmp))
+        _raises(lambda: spec.load(path), "template b", "mapping")
 
 
 def test_variables_are_refused_in_a_theme():

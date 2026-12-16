@@ -149,7 +149,7 @@ class Project:
         for template in self.templates():
             try:
                 data = yaml.safe_load(template.read_text()) or {}
-            except (yaml.YAMLError, OSError):
+            except (yaml.YAMLError, OSError, ValueError):
                 continue
             family = ((data.get("theme") or {}).get("font") or {}).get("family")
             families.add(family or DEFAULT_THEME["font"]["family"])

@@ -81,7 +81,7 @@ def booklet_name(path: Path) -> str:
     """A booklet's name without loading it: its ``booklet:`` key or stem."""
     try:
         data = yaml.safe_load(Path(path).read_text()) or {}
-    except (yaml.YAMLError, OSError):
+    except (yaml.YAMLError, OSError, ValueError):
         return Path(path).stem
     name = data.get("booklet") if isinstance(data, dict) else None
     return str(name) if name else Path(path).stem
@@ -90,7 +90,7 @@ def booklet_name(path: Path) -> str:
 def _wants_proof(path: Path) -> bool:
     try:
         data = yaml.safe_load(Path(path).read_text()) or {}
-    except (yaml.YAMLError, OSError):
+    except (yaml.YAMLError, OSError, ValueError):
         return False
     binding = data.get("binding") if isinstance(data, dict) else None
     return (isinstance(binding, dict) and binding.get("proof") is True
@@ -101,7 +101,7 @@ def _document_name(path: Path) -> str:
     """A document's name without loading it: its ``document:`` key or stem."""
     try:
         data = yaml.safe_load(path.read_text()) or {}
-    except (yaml.YAMLError, OSError):
+    except (yaml.YAMLError, OSError, ValueError):
         return path.stem
     name = data.get("document") if isinstance(data, dict) else None
     if isinstance(name, dict):

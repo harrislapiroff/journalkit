@@ -63,6 +63,8 @@ A document shall define named ``templates`` and a ``pages`` list of
 template instances to render, in order. A page entry shall be a template
 name or a mapping with ``template`` plus any template key to override.
 Without ``pages``, every template shall render once in declaration order.
+Every template shall be checked whether or not a page uses it; a template
+that is not a mapping shall be an error naming it.
 <<<
 
 [REQUIREMENT]
