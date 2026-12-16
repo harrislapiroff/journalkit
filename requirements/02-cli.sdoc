@@ -131,9 +131,9 @@ STATEMENT: >>>
 as the booklet says (JK-DOC-080), and its proof when asked for (JK-DOC-088),
 after the documents, whether or not ``--pdf`` is given, honouring
 ``--debug`` and ``--no-background``. A booklet shall write no SVG or PNG
-files of its own. If Inkscape or Ghostscript is missing, each booklet shall
-fail with an error naming the missing tool and pointing to
-``journalkit doctor``; documents shall still build (JK-CLI-015).
+files of its own. If Inkscape is missing, or Ghostscript is missing and the
+booklet's PDF has more than one page, each booklet shall fail with an error
+naming the missing tool and pointing to ``journalkit doctor``; documents shall still build (JK-CLI-015).
 <<<
 RATIONALE: >>>
 ``build`` builds what the project contains; a booklet left out silently
@@ -165,8 +165,9 @@ STATUS: Active
 TITLE: What is watched
 STATEMENT: >>>
 ``watch`` shall watch each project's ``templates/``, ``booklets/``,
-``modules/`` and ``icons/`` and the installed ``journalkit`` package, and pick up files that
-appear while watching.
+``modules/`` and ``icons/`` and the installed ``journalkit`` package. For a
+directory source it shall pick up templates and booklets that appear while
+watching; a file source shall stay that one file.
 <<<
 
 [REQUIREMENT]
@@ -175,8 +176,11 @@ STATUS: Active
 TITLE: Minimal rebuild
 STATEMENT: >>>
 A changed template shall rebuild only that template and the booklets that
-refer to it; a changed booklet shall
-rebuild only that booklet; any other change shall rebuild all of them. Warnings shall be printed under the file that produced
+refer to it; a changed booklet shall rebuild only that booklet; a changed
+template or booklet that is not being built (a sibling of a file source, or
+one just deleted) shall rebuild only the booklets that refer to its
+document; any other change (a module, an icon, the library) shall rebuild
+all of them. Warnings shall be printed under the file that produced
 them.
 <<<
 

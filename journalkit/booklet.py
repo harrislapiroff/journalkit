@@ -125,8 +125,12 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     supplies the ``modules/`` and ``icons/`` those documents load with, as
     ``--project`` does for a document.
     """
-    path = Path(path).resolve()
-    home = Project.locate(path)
+    # A booklet belongs to the project whose booklets/ it sits in, even as a
+    # symlink to a file elsewhere — as project.is_booklet classifies it.
+    placed = Path(path).absolute()
+    path = placed.resolve()
+    home = (Project(placed.parent.parent.resolve()) if placed.parent.name == "booklets"
+            else Project.locate(path))
     if project is None:
         project = home
     data = _read(path)
@@ -222,7 +226,8 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
             if template is None:
                 pages = doc.pages
                 if not pages:
-                    raise ValueError("%s: document %r has no pages" % (label, doc.name))
+                    raise ValueError("%s: document %r has no pages (templates: %s)"
+                                     % (label, doc.name, ", ".join(doc.templates) or "none"))
             elif template in doc.templates:
                 pages = [doc.templates[template]]
             else:

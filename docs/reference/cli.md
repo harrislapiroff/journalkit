@@ -62,8 +62,11 @@ Same rendering options as `build`, plus `--interval` (poll period, default
 built here as in `build`. Watches each project's `templates/`, `booklets/`,
 `modules/` and `icons/`, and the installed `journalkit` package. A changed
 template rebuilds only that template and the booklets that refer to it; a
-changed booklet rebuilds only that booklet; any other change rebuilds all of
-them. Files that appear while watching are picked up.
+changed booklet rebuilds only that booklet; a template or booklet that isn't
+being built (a sibling of a file you named, or one just deleted) rebuilds
+only the booklets that use its document; any other change (a module, an
+icon) rebuilds all of them. For a directory source, templates and booklets
+that appear while watching are picked up; a file source stays that file.
 
 ## `preview`
 

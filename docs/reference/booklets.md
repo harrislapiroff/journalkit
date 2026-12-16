@@ -136,7 +136,7 @@ of four, blank pages are added at the end of the last signature, and the
 build reports how many:
 
 ```
-wrote out/journal.pdf (9 sheet(s), 34 page(s) + 2 blank)
+wrote /…/my-journal/out/journal.pdf (9 sheet(s), 34 page(s) + 2 blank)
 ```
 
 Blank pages carry only the page background and do not count in `${page}` or

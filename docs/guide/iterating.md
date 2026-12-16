@@ -6,7 +6,7 @@ Rebuilds on every save until you interrupt it:
 
 ```sh
 journalkit watch --png          # SVG + PNG, the useful combination while editing
-journalkit watch --pdf          # the real document, slower (Inkscape per page)
+journalkit watch --pdf          # the real document, slower (Inkscape)
 ```
 
 ```

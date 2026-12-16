@@ -39,9 +39,9 @@ STATUS: Active
 TITLE: Smoke run
 STATEMENT: >>>
 ``tools/dev.py smoke`` shall build the example, run the tests, run
-``journalkit check`` and verify the page geometry of the documents' PDFs
-and the booklet's PDFs, including the number of sheet sides in the bound
-PDF and the number of pages in its proof.
+``journalkit check``, report the page sizes of a document's PDF and of the
+booklet's PDFs, and verify the number of sheet sides in the bound PDF and
+the number of pages in its proof.
 <<<
 
 [REQUIREMENT]

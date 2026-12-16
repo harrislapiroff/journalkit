@@ -27,7 +27,7 @@ page its `daily-front` template makes.
 ```sh
 journalkit build
 # … the documents' SVGs, then:
-# wrote out/journal.pdf (6 page(s))
+# wrote /…/my-journal/out/journal.pdf (6 page(s))
 ```
 
 `build` always builds a project's booklets, after its documents, so a
@@ -141,8 +141,8 @@ pages: [...]
 ```
 
 ```
-wrote out/journal.pdf (9 sheet(s), 34 page(s) + 2 blank)
-wrote out/journal-pages.pdf (34 page(s))
+wrote /…/my-journal/out/journal.pdf (9 sheet(s), 34 page(s) + 2 blank)
+wrote /…/my-journal/out/journal-pages.pdf (34 page(s))
 ```
 
 Each page of `journal.pdf` is one side of a sheet twice the page width.
@@ -167,7 +167,7 @@ the [binding reference](../reference/booklets.md#binding).
 
 `journalkit watch` rebuilds a booklet when a document it uses changes, and
 only the booklet when only the booklet changes. A booklet's PDF is
-rebuilt page by page with Inkscape, so a long booklet takes a few seconds;
-work on a single document's pages while designing, and on the booklet when
-arranging them. `journalkit check` includes the booklet's PDF in its font
+rebuilt whole by Inkscape, so a long booklet takes a few seconds; work on a
+single document's pages while designing, and on the booklet when arranging
+them. `journalkit check` includes the booklet's PDF in its font
 check.

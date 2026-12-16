@@ -148,7 +148,7 @@ decorations:
 templates:
   daily-front:
     content:
-      - {type: box, height: 6, label: "${weekday}"}
+      - {type: box, height: 5, label: "${weekday}"}
 ```
 
 `binding: {style: signatures, sheets_per_signature: 4}` imposes the pages
@@ -158,7 +158,8 @@ and sew; the default, `sequential`, is the pages in order.
 counts within whatever is being built, the document or the booklet. A
 variable a document does not declare is an error. `build` and `watch` always
 build booklets, so a project with one needs Inkscape and Ghostscript; it
-warns when a recto lands on a verso position or page sizes differ.
+warns when a recto lands on a verso position or page sizes differ (bound in
+signatures, a size mismatch is an error).
 
 ## The two grids
 
@@ -468,7 +469,7 @@ shortest complete built-in.
 ```
 journalkit/         the library — what `pipx install journalkit` ships
   cli.py            build · watch · preview · check · modules · doctor · init
-  project.py        the project directory: templates/, modules/, icons/, out/
+  project.py        the project directory: templates/, booklets/, modules/, icons/, out/
   units.py          lengths and grid snapping
   geometry.py       Rect
   spec.py           YAML -> document model
