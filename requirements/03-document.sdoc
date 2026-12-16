@@ -293,3 +293,104 @@ A decoration with ``at`` shall be placed in the rectangle given by ``x``,
 <<<
 
 [[/SECTION]]
+
+[[SECTION]]
+TITLE: Booklets
+
+[REQUIREMENT]
+UID: JK-DOC-060
+STATUS: Active
+TITLE: Booklet files
+STATEMENT: >>>
+A booklet shall be a YAML file in a project's ``booklets/`` directory that
+collates pages defined by the project's documents into one PDF. ``booklet:``
+shall name it and its output, defaulting to the file stem, and ``pages:``
+shall list its entries in order. A booklet whose name is also a document's
+name in the same project shall be an error naming both files.
+<<<
+RATIONALE: >>>
+A hand-bound journal is assembled from several documents (a month, then its
+weeks, then their days); the booklet is the order they are printed and bound
+in, kept apart from the pages themselves.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-061
+STATUS: Active
+TITLE: Page references
+STATEMENT: >>>
+A booklet entry shall refer to pages by document name (``document:``, see
+JK-DOC-010): ``<document>`` shall place every page of that document in its
+own ``pages`` order, and ``<document>/<template>`` shall place one page
+rendered from that template. The mapping forms ``{document: <document>}``
+and ``{document: <document>, template: <template>}`` shall be equivalent.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-062
+STATUS: Active
+TITLE: Pages keep their document's definition
+STATEMENT: >>>
+Every page in a booklet shall be rendered exactly as its document defines
+it: the document's page size, margins, grids, theme, decorations and the
+template's side and orientation. The booklet shall not override them.
+<<<
+RATIONALE: >>>
+A page looks the same wherever it is printed, so a booklet can be proofed
+from its documents' own output.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-063
+STATUS: Active
+TITLE: Unknown references
+STATEMENT: >>>
+A reference to a document or template that does not exist shall be an error
+naming the booklet, the offending reference and the known documents or that
+document's templates.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-064
+STATUS: Active
+TITLE: Repeated pages in a booklet
+STATEMENT: >>>
+A booklet entry with ``repeat: N`` shall place what it refers to ``N``
+times in succession. ``N`` shall be a positive integer and default to
+``1``; any other value shall be an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-065
+STATUS: Active
+TITLE: Repeated sequences
+STATEMENT: >>>
+A booklet entry ``{sequence: [...], repeat: N}`` shall place the entries of
+``sequence`` in order, and that whole run ``N`` times. A sequence's entries
+shall be any booklet entry, sequences included, so repeats nest.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-064
+
+[REQUIREMENT]
+UID: JK-DOC-066
+STATUS: Active
+TITLE: Booklet consistency warnings
+STATEMENT: >>>
+Building a booklet shall warn, naming the booklet and the 1-based page
+position, when a page's side does not match its position (odd positions
+are rectos, ``side: right``; even positions are versos, ``side: left``) and
+when a page's size differs from the booklet's first page. Pages that warn
+shall still be placed.
+<<<
+RATIONALE: >>>
+Mirroring is decided by each template's side; a recto that lands on a verso
+has its binding margin on the wrong edge once bound. Both are likely
+mistakes but can be deliberate, so they warn rather than fail.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-022
+
+[[/SECTION]]
