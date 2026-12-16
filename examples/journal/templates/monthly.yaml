@@ -31,6 +31,18 @@ decorations:
   - type: rule
     edge: inner
     offset: 4
+  # The page number, centred under the text block. `page` counts within
+  # whatever is being built: this document alone, or a booklet using it.
+  - type: text
+    text: "${page}"
+    size: 7pt
+    weight: 400
+    align: center
+    at:
+      x: {from: content_center, offset: -5}
+      y: {from: bottom, offset: 6}
+      width: 10
+      height: 4
 
 templates:
 

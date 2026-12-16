@@ -1,0 +1,18 @@
+# The bound journal: a month, then two weeks, each followed by its days.
+#
+#   journalkit build examples/journal      # → out/journal.pdf
+#
+# A booklet only lists pages; each is drawn exactly as its document defines
+# it. Pages alternate recto, verso — every document here is a spread, so
+# they stay on the right side.
+
+booklet: journal
+
+pages:
+  - monthly                       # every page of a document, in its order
+  - sequence:
+      - weekly
+      - sequence: [daily/daily-front, daily/daily-back]
+        each:                     # once per value; daily.yaml declares weekday
+          weekday: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+    repeat: 2                     # the whole week, twice

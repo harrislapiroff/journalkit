@@ -1,8 +1,8 @@
 """The ``journalkit`` command.
 
 Every subcommand works on a *project directory* — a folder holding
-``templates/*.yaml`` and optionally ``modules/*.py`` and ``icons/*.svg`` (see
-:mod:`journalkit.project`). SOURCE arguments may be project directories or
+``templates/*.yaml`` and optionally ``booklets/*.yaml``, ``modules/*.py`` and
+``icons/*.svg`` (see :mod:`journalkit.project`). SOURCE arguments may be project directories or
 single YAML files; with none, the working directory is the project.
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import __version__, spec
 from .modules import REGISTRY
-from .project import Project, sources_to_documents
+from .project import Project, sources_to_booklets, sources_to_documents
 from .render import Renderer
 
 SCAFFOLD = Path(__file__).resolve().parent / "scaffold"
@@ -100,14 +100,53 @@ def build_document(source: Path, out_dir: Path, project: Project | None = None, 
     return list(renderer.warnings)
 
 
-def _pairs(args):
-    """(project, template) pairs from the SOURCE arguments, honouring --project."""
-    pairs = sources_to_documents(args.source)
+def build_booklet(source: Path, out_dir: Path, project: Project | None = None, *,
+                  debug=False, background=True, log=print) -> list[str]:
+    """Collate one booklet into ``out_dir/<booklet>.pdf``. Returns its warnings.
+
+    A booklet exists only as a PDF, so it needs Inkscape (and Ghostscript for
+    more than one page) whether or not ``--pdf`` was given. Its pages are
+    rendered to a scratch directory; it writes no SVG or PNG of its own.
+    """
+    from . import booklet as jk_booklet
+
+    booklet = jk_booklet.load(source, project)
+    needed = ["inkscape"] + (["gs"] if len(booklet.placements) > 1 else [])
+    missing = [tool for tool in needed if not _tool(tool)]
+    if missing:
+        raise RuntimeError("booklet %s needs %s, not found on PATH — run `journalkit doctor`"
+                           % (booklet.name, " and ".join(missing)))
+    pages = jk_booklet.render(booklet, debug=debug,
+                              background="#ffffff" if background else None)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        svg_paths = []
+        for name, svg in pages:
+            path = Path(tmp) / ("%s.svg" % name)
+            path.write_text(svg)
+            svg_paths.append(path)
+        target = out_dir / ("%s.pdf" % booklet.name)
+        svg_to_pdf(svg_paths, target)
+    log("wrote %s (%d page(s))" % (target, len(pages)))
+    return list(booklet.warnings)
+
+
+def _with_project(args, pairs):
     override = getattr(args, "project", None)
     if override:
         project = Project(Path(override).expanduser().resolve())
-        pairs = [(project, template) for _, template in pairs]
+        pairs = [(project, path) for _, path in pairs]
     return pairs
+
+
+def _booklets(args):
+    """(project, booklet) pairs from the SOURCE arguments, honouring --project."""
+    return _with_project(args, sources_to_booklets(args.source))
+
+
+def _pairs(args):
+    """(project, template) pairs from the SOURCE arguments, honouring --project."""
+    return _with_project(args, sources_to_documents(args.source))
 
 
 def cmd_build(args) -> int:
@@ -126,6 +165,20 @@ def cmd_build(args) -> int:
         for message in warnings:
             print("warning: %s: %s" % (template.stem, message), file=sys.stderr)
         warned = warned or bool(warnings)
+    # Booklets come after the documents, and whether or not --pdf was given:
+    # build builds what the project contains, and a booklet is only a PDF.
+    for project, booklet in _booklets(args):
+        out_dir = Path(args.out) if args.out else project.out_dir
+        try:
+            warnings = build_booklet(booklet, out_dir, project, debug=args.debug,
+                                     background=not args.no_background)
+        except (ValueError, FileNotFoundError, RuntimeError) as exc:
+            print("error: %s: %s" % (booklet.name, exc), file=sys.stderr)
+            failed = True
+            continue
+        for message in warnings:
+            print("warning: %s: %s" % (booklet.stem, message), file=sys.stderr)
+        warned = warned or bool(warnings)
     if failed:
         return 1
     if warned and args.strict:
@@ -137,7 +190,8 @@ def cmd_build(args) -> int:
 def cmd_watch(args) -> int:
     from .watch import watch
 
-    return watch(_pairs(args), Path(args.out) if args.out else None, pdf=args.pdf,
+    return watch(_pairs(args), Path(args.out) if args.out else None, booklets=_booklets(args),
+                 pdf=args.pdf,
                  png=args.png, dpi=args.dpi, debug=args.debug, interval=args.interval)
 
 
@@ -164,9 +218,24 @@ def cmd_check(args) -> int:
         out_dir = Path(args.out) if args.out else project.out_dir
         fonts.append((out_dir / ("%s.pdf" % document.name), document.theme.get("font.family"),
                       bool(document.theme.get("font.outline", True))))
+    broken = 0
+    for project, path in _booklets(args):
+        from . import booklet as jk_booklet
+
+        try:
+            booklet = jk_booklet.load(path, project)
+        except (ValueError, FileNotFoundError) as exc:
+            print("%-28s error: %s" % (path.name, exc))
+            broken += 1
+            continue
+        out_dir = Path(args.out) if args.out else project.out_dir
+        documents = booklet.documents()
+        fonts.append((out_dir / ("%s.pdf" % booklet.name),
+                      {d.theme.get("font.family") for d in documents},
+                      all(bool(d.theme.get("font.outline", True)) for d in documents)))
     substituted = check_fonts(fonts)
 
-    return 1 if violations or substituted else 0
+    return 1 if violations or substituted or broken else 0
 
 
 # ---------------------------------------------------------------- modules
@@ -224,7 +293,7 @@ def cmd_doctor(args) -> int:
     def bad(msg):
         print("  FAIL %s" % msg)
 
-    print("tools (only needed for --pdf and --png):")
+    print("tools (only needed for --pdf, --png and booklets):")
     for tool, why, install in [
         ("inkscape", "SVG→PDF/PNG with font embedding", "brew install --cask inkscape"),
         ("gs", "merging per-page PDFs into one document", "brew install ghostscript"),
@@ -247,8 +316,9 @@ def cmd_doctor(args) -> int:
 
     print("project:")
     if project.is_project():
-        ok("%s (%d template(s), %d module file(s))"
-           % (project.root, len(project.templates()), len(project.module_files())))
+        ok("%s (%d template(s), %d booklet(s), %d module file(s))"
+           % (project.root, len(project.templates()), len(project.booklets()),
+              len(project.module_files())))
     else:
         bad("%s has no templates/ — run `journalkit init` to start one" % project.root)
         problems.append("project")
@@ -312,7 +382,7 @@ def main(argv=None) -> int:
     parser.add_argument("--version", action="version", version="journalkit %s" % __version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("build", help="render templates to SVG (and PDF/PNG)")
+    p = sub.add_parser("build", help="render templates to SVG (and PDF/PNG), booklets to PDF")
     _add_sources(p)
     _add_render_options(p, dpi_default=300)
     p.add_argument("--no-background", action="store_true", help="transparent page background")
@@ -334,7 +404,7 @@ def main(argv=None) -> int:
     p.add_argument("--debug", action="store_true", help="overlay the module grid and margin box")
     p.set_defaults(func=cmd_preview)
 
-    p = sub.add_parser("check", help="assert placements are on the grid and PDFs embed the font")
+    p = sub.add_parser("check", help="assert placements are on the grid and PDFs embed no stray fonts")
     _add_sources(p)
     p.add_argument("-o", "--out", metavar="DIR", help="where the PDFs were built (default: <project>/out)")
     p.set_defaults(func=cmd_check)

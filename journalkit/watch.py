@@ -13,6 +13,7 @@ import sys
 import time
 from pathlib import Path
 
+from .booklet import _document_name, referenced_documents
 from .project import Project
 
 SETTLE = 0.3    # quiet period before building, so one save is one build
@@ -53,6 +54,7 @@ def _watched_files(projects: set[Project], templates: list[Path]) -> dict[Path, 
     paths: set[Path] = set(templates)
     for project in projects:
         for directory, pattern in ((project.templates_dir, "*.y*ml"),
+                                   (project.booklets_dir, "*.y*ml"),
                                    (project.modules_dir, "*.py"),
                                    (project.icons_dir, "*.svg")):
             if directory.is_dir():
@@ -68,20 +70,41 @@ def _watched_files(projects: set[Project], templates: list[Path]) -> dict[Path, 
     return found
 
 
+def _affected_booklets(booklets, templates):
+    """The booklets that refer to any of ``templates``' documents.
+
+    A booklet that cannot be read is included: better a wasted rebuild than a
+    stale PDF.
+    """
+    names = {_document_name(t) for t in templates}
+    affected = []
+    for pair in booklets:
+        refs = referenced_documents(pair[1])
+        if refs is None or refs & names:
+            affected.append(pair)
+    return affected
+
+
 def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
-          png: bool, dpi: int, debug: bool, interval: float) -> int:
+          png: bool, dpi: int, debug: bool, interval: float,
+          booklets: list[tuple[Project, Path]] = ()) -> int:
     """Rebuild whenever an input file changes, until interrupted.
 
     Polls mtimes rather than using an OS watch API: the file count is in the
     dozens, and polling keeps the tool on the standard library.
 
-    Editing a template rebuilds only that template; touching a module, an
+    Editing a template rebuilds only that template and the booklets that use
+    it; editing a booklet rebuilds only that booklet; touching a module, an
     icon or the library rebuilds everything, because any of those can change
     every page.
     """
-    projects = {project for project, _ in pairs}
-    templates = [template for _, template in pairs]
+    booklets = list(booklets)
+    projects = {project for project, _ in pairs} | {project for project, _ in booklets}
+    templates = [template for _, template in pairs] + [b for _, b in booklets]
     what = "svg" + (" + pdf" if pdf else "") + (" + png" if png else "")
+    if booklets:
+        what += " + booklet pdf"
+
     roots = sorted({str(p.root) for p in projects})
     _say("watching %s for changes → %s" % (", ".join(roots), what))
     _say("ctrl-c to stop\n")
@@ -106,7 +129,7 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
 
     seen = _watched_files(projects, templates)
     _say("[%s] initial build" % time.strftime("%H:%M:%S"))
-    build(pairs)
+    build(pairs + booklets)
 
     try:
         while True:
@@ -136,9 +159,22 @@ def watch(pairs: list[tuple[Project, Path]], out_dir: Path | None, *, pdf: bool,
                 if pair not in current and pair[1].exists():
                     current.append(pair)
             pairs = current
+            current = []
+            for project in projects:
+                current += [(project, b) for b in project.booklets()]
+            for pair in booklets:
+                if pair not in current and pair[1].exists():
+                    current.append(pair)
+            booklets = current
 
             touched = [(p, t) for p, t in pairs if t in changed]
-            rebuild = touched if len(touched) == len(changed) else pairs
+            touched_booklets = [(p, b) for p, b in booklets if b in changed]
+            if len(touched) + len(touched_booklets) == len(changed):
+                extra = _affected_booklets(booklets, [t for _, t in touched])
+                rebuild = touched + [b for b in booklets
+                                     if b in touched_booklets or b in extra]
+            else:
+                rebuild = pairs + booklets
 
             _say("\n[%s] %s" % (time.strftime("%H:%M:%S"),
                                 ", ".join(p.name for p in changed[:4])

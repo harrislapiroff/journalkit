@@ -1,0 +1,267 @@
+"""Booklets: pages from a project's documents, collated into one PDF.
+
+A booklet lives in a project's ``booklets/`` directory and only lists pages;
+it defines none of its own. Each entry refers to a document by its
+``document:`` name — ``daily`` for every page of it, ``daily/front`` for the
+page its ``front`` template makes — or groups entries in a ``sequence``.
+Any entry can be repeated (``repeat: N``, optionally ``as: name``) or
+stepped over a list of values (``each: {name: [...]}``), and can supply
+values for the variables its pages declare (``vars:``)::
+
+    booklet: journal
+    vars: {year: 2027}
+    pages:
+      - monthly
+      - sequence: [daily/front, daily/back]
+        each: {weekday: [MON, TUE, WED, THU, FRI, SAT, SUN]}
+
+Every page is drawn exactly as its document defines it; the booklet changes
+only its position (and so its ``page`` number) and the values of variables
+the page declared.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from . import spec
+from .project import Project
+from .render import Renderer
+from .variables import declared, iterations
+
+ENTRY_KEYS = ("document", "template", "sequence", "repeat", "as", "each", "vars")
+BOOKLET_KEYS = ("booklet", "pages", "vars")
+
+
+@dataclass
+class Placement:
+    """One page of a booklet: which document page, and the values it gets."""
+
+    document: spec.Document
+    page: spec.PageSpec
+    values: dict
+
+    @property
+    def label(self) -> str:
+        return "%s/%s" % (self.document.name, self.page.name)
+
+
+@dataclass
+class Booklet:
+    name: str
+    source: Path
+    project: Project
+    placements: list[Placement]
+    warnings: list[str] = field(default_factory=list)
+
+    def documents(self) -> list[spec.Document]:
+        """Each document the booklet draws pages from, once, in first-use order."""
+        seen: dict[str, spec.Document] = {}
+        for placement in self.placements:
+            seen.setdefault(placement.document.name, placement.document)
+        return list(seen.values())
+
+
+def _read(path: Path) -> dict:
+    try:
+        data = yaml.safe_load(path.read_text()) or {}
+    except yaml.YAMLError as exc:
+        raise ValueError("%s: %s" % (path.name, exc)) from None
+    if not isinstance(data, dict):
+        raise ValueError("%s: a booklet must be a mapping with a pages: list" % path.name)
+    return data
+
+
+def _document_name(path: Path) -> str:
+    """A document's name without loading it: its ``document:`` key or stem."""
+    try:
+        data = yaml.safe_load(path.read_text()) or {}
+    except (yaml.YAMLError, OSError):
+        return path.stem
+    name = data.get("document") if isinstance(data, dict) else None
+    if isinstance(name, dict):
+        name = name.get("name")
+    return str(name) if name else path.stem
+
+
+def _split(entry) -> dict:
+    """``"daily"`` / ``"daily/front"`` → the mapping form."""
+    if isinstance(entry, str):
+        document, _, template = entry.partition("/")
+        return {"document": document, **({"template": template} if template else {})}
+    return entry
+
+
+def load(path: str | Path, project: Project | None = None) -> Booklet:
+    """Read a booklet and resolve every page it places."""
+    path = Path(path).resolve()
+    if project is None:
+        project = Project.locate(path)
+    data = _read(path)
+    unknown = sorted(set(data) - set(BOOKLET_KEYS))
+    if unknown:
+        raise ValueError("%s: unknown key(s) %s (known: %s)"
+                         % (path.name, ", ".join(unknown), ", ".join(BOOKLET_KEYS)))
+    name = str(data.get("booklet") or path.stem)
+    where = "booklet %s" % name
+
+    # Documents are loaded lazily, by name, so a broken document only fails
+    # the booklets that use it.
+    files = {}
+    for template in project.templates():
+        files.setdefault(_document_name(template), template)
+    if name in files:
+        raise ValueError("%s (%s) has the same name as the document in %s; "
+                         "their PDFs would overwrite each other"
+                         % (where, path.name, files[name].name))
+    documents: dict[str, spec.Document] = {}
+
+    def document(ref: str, label: str) -> spec.Document:
+        if ref not in documents:
+            if ref not in files:
+                raise ValueError("%s: unknown document %r (known: %s)"
+                                 % (label, ref, ", ".join(sorted(files)) or "none"))
+            documents[ref] = spec.load(files[ref], project)
+        return documents[ref]
+
+    entries = data.get("pages")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("%s: pages must be a non-empty list" % where)
+
+    placements: list[Placement] = []
+    set_names: set[str] = set()
+
+    def expand(entry, scope: dict, label: str) -> None:
+        entry = _split(entry)
+        if not isinstance(entry, dict):
+            raise ValueError("%s: an entry must be a name or a mapping, not %r" % (label, entry))
+        extra = sorted(set(entry) - set(ENTRY_KEYS))
+        if extra:
+            raise ValueError("%s: unknown key(s) %s (known: %s)"
+                             % (label, ", ".join(extra), ", ".join(ENTRY_KEYS)))
+        if ("document" in entry) == ("sequence" in entry):
+            raise ValueError("%s: give either document or sequence" % label)
+        if "sequence" in entry and "template" in entry:
+            raise ValueError("%s: template goes with document, not sequence" % label)
+
+        values = declared(entry.get("vars"), label + ": vars")
+        loops = iterations(entry, label)
+        set_names.update(values, loops[0])
+
+        if "sequence" in entry:
+            children = entry["sequence"]
+            if not isinstance(children, list) or not children:
+                raise ValueError("%s: sequence must be a non-empty list" % label)
+        else:
+            doc = document(str(entry["document"]), label)
+            template = entry.get("template")
+            if template is None:
+                pages = doc.pages
+            elif template in doc.templates:
+                pages = [doc.templates[template]]
+            else:
+                raise ValueError("%s: document %r has no template %r (templates: %s)"
+                                 % (label, doc.name, template,
+                                    ", ".join(doc.templates) or "none"))
+
+        for loop in loops:
+            inner = {**scope, **values, **loop}
+            if "sequence" in entry:
+                for index, child in enumerate(children, start=1):
+                    expand(child, inner, "%s > sequence[%d]" % (label, index))
+            else:
+                for page in pages:
+                    placements.append(Placement(
+                        doc, page, {k: v for k, v in inner.items() if k in page.vars}))
+
+    top = declared(data.get("vars"), where + ": vars")
+    set_names.update(top)
+    for index, entry in enumerate(entries, start=1):
+        expand(entry, top, "%s: pages[%d]" % (where, index))
+
+    booklet = Booklet(name=name, source=path, project=project, placements=placements)
+    booklet.warnings.extend(_consistency(placements, set_names))
+    return booklet
+
+
+def _consistency(placements: list[Placement], set_names: set[str]) -> list[str]:
+    """Warnings for likely mistakes that can still be deliberate."""
+    warnings = []
+    declared_anywhere = set().union(*(p.page.vars for p in placements))
+    for name in sorted(set_names - declared_anywhere):
+        warnings.append("variable %r is set but no page in the booklet declares it" % name)
+
+    first = placements[0].document
+    for position, placement in enumerate(placements, start=1):
+        expected = "right" if position % 2 else "left"
+        side = placement.page.side
+        if side != expected:
+            warnings.append("page %d (%s) has side: %s, but an %s position is a %s"
+                            % (position, placement.label, side,
+                               "odd" if position % 2 else "even",
+                               "recto (side: right)" if position % 2 else "verso (side: left)"))
+        doc = placement.document
+        if abs(doc.width - first.width) > 1e-6 or abs(doc.height - first.height) > 1e-6:
+            warnings.append("page %d (%s) is %g × %g mm; the booklet's first page is %g × %g mm"
+                            % (position, placement.label, doc.width, doc.height,
+                               first.width, first.height))
+    return warnings
+
+
+def render(booklet: Booklet, *, debug: bool = False,
+           background: str | None = "#ffffff") -> list[tuple[str, str]]:
+    """Render every page; returns ``[(name, svg_text), ...]`` in booklet order.
+
+    Warnings from drawing (a height snapped, an overflow) are added to
+    ``booklet.warnings`` once each, however many times the page repeats.
+    """
+    renderers: dict[str, Renderer] = {}
+    total = len(booklet.placements)
+    out = []
+    for position, placement in enumerate(booklet.placements, start=1):
+        doc = placement.document
+        renderer = renderers.get(doc.name)
+        if renderer is None:
+            renderer = renderers[doc.name] = Renderer(doc, debug=debug, background=background)
+        variables = renderer.variables(placement.page, position, total, booklet.name,
+                                       placement.values)
+        canvas, _ = renderer.render_page(placement.page, variables)
+        title = "%s / %s / %s" % (booklet.name, doc.name, placement.page.name)
+        out.append(("%03d-%s-%s" % (position, doc.name, placement.page.name),
+                    canvas.to_svg(title)))
+
+    seen = set(booklet.warnings)
+    for name, renderer in renderers.items():
+        for message in renderer.warnings:
+            message = "%s/%s" % (name, message)
+            if message not in seen:
+                seen.add(message)
+                booklet.warnings.append(message)
+    return out
+
+
+def referenced_documents(path: Path) -> set[str] | None:
+    """The document names a booklet refers to, read without loading anything.
+
+    ``None`` when the file cannot be read, so a caller can play safe.
+    """
+    try:
+        data = _read(Path(path))
+    except (ValueError, OSError):
+        return None
+    names: set[str] = set()
+
+    def walk(entry):
+        entry = _split(entry)
+        if isinstance(entry, dict):
+            if "document" in entry:
+                names.add(str(entry["document"]))
+            for child in entry.get("sequence") or []:
+                walk(child)
+
+    for entry in data.get("pages") or []:
+        walk(entry)
+    return names

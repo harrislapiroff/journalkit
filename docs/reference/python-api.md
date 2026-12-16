@@ -26,11 +26,14 @@ private.
 :   Fields: `name`, `width`, `height`, `margins: Margins`, `grid: float`,
     `dots: DotGrid`, `theme: Theme`, `default_gap`, `decorations: list`,
     `pages: list[PageSpec]`, `icon_dirs: list[Path]`, `source: Path`,
-    `project: Project`. Property `size -> (width, height)`.
+    `project: Project`, `templates: dict[str, PageSpec]` (one page per
+    template, as the template alone defines it). Property
+    `size -> (width, height)`.
 
 `PageSpec`
 :   Fields: `name`, `side`, `orientation`, `content`, `decorations`,
-    `theme`, `margins`, `gap`.
+    `theme`, `margins`, `gap`, `vars` (declared variables and their values),
+    `template` (the template's name, if any).
 
 `Margins`
 :   `parse(mapping) -> Margins`; `for_side(side) -> (top, right, bottom, left)`.
@@ -45,7 +48,12 @@ private.
 
 `Renderer(document, debug=False, background="#ffffff")`
 :   `render_all() -> list[(page_name, svg_text)]`;
-    `render_page(page_spec) -> (Canvas, RenderContext)`;
+    `render_page(page_spec, variables=None) -> (Canvas, RenderContext)`,
+    with `variables` defaulting to the page's place in its own document;
+    `variables(page_spec, page=None, pages=None, booklet="", values=None) -> dict`,
+    every variable a page can use, built-ins included;
+    `resolve(page_spec, variables) -> PageSpec`, the page with its content
+    and decorations substituted;
     `content_rect(page_spec) -> (page: Rect, content: Rect)`, as the page's
     modules see them (turned on a landscape page);
     `sheet_rect(page_spec) -> (page: Rect, content: Rect)`, on the physical sheet;
@@ -71,6 +79,35 @@ private.
 
 `resolve_placement(at, page, content, side) -> Rect`
 :   Turn a decoration's `at:` mapping into a rectangle.
+
+## `journalkit.booklet`
+
+`load(path, project=None) -> Booklet`
+:   Read a booklet and resolve every page it places. Raises `ValueError`
+    for a malformed booklet or a reference that does not exist.
+
+`Booklet`
+:   Fields: `name`, `source`, `project`, `placements: list[Placement]`,
+    `warnings: list[str]`. Method `documents()`, each document used, once.
+
+`Placement`
+:   Fields: `document`, `page: PageSpec`, `values` (the booklet's values for
+    the variables the page declares). Property `label`, `<document>/<page>`.
+
+`render(booklet, *, debug=False, background="#ffffff") -> list[(name, svg_text)]`
+:   Render every page in booklet order; drawing warnings are added to
+    `booklet.warnings`, once each.
+
+## `journalkit.variables`
+
+`substitute(value, variables)`
+:   A copy of `value` with every `${name}` in every string replaced.
+
+`references(value) -> set[str]`
+:   Every variable name referenced inside `value`.
+
+`BUILTINS`
+:   `("page", "pages", "document", "booklet")`.
 
 ## `journalkit.modules`
 
@@ -162,16 +199,19 @@ private.
 
 `Project(root)`
 :   Frozen dataclass. `locate(source=None)` classmethod; properties
-    `templates_dir`, `modules_dir`, `icons_dir`, `out_dir`; methods
-    `is_project()`, `templates()`, `module_files()`, `load_modules()`,
-    `font_families()`.
+    `templates_dir`, `booklets_dir`, `modules_dir`, `icons_dir`, `out_dir`;
+    methods `is_project()`, `templates()`, `booklets()`, `module_files()`,
+    `load_modules()`, `font_families()`.
 
 `import_module_file(path)`
 :   Import a Python file so its `@register` decorators run. Idempotent per
     resolved path.
 
 `sources_to_documents(sources) -> list[(Project, Path)]`
-:   Expand CLI `SOURCE` arguments.
+:   Expand CLI `SOURCE` arguments to documents; booklet files are left out.
+
+`sources_to_booklets(sources) -> list[(Project, Path)]`
+:   Expand CLI `SOURCE` arguments to booklets.
 
 ## `journalkit.checks`
 
@@ -179,8 +219,8 @@ private.
 :   Number of off-grid placements across the documents.
 
 `check_fonts(pairs, out=print) -> int`
-:   `pairs` is `[(pdf_path, family, outlined)]`; returns the number of PDFs
-    that fail.
+:   `pairs` is `[(pdf_path, family, outlined)]`, where `family` may be a set
+    of families (a booklet's); returns the number of PDFs that fail.
 
 `embedded_fonts(pdf) -> list[str]`
 
@@ -192,6 +232,10 @@ private.
 `build_document(source, out_dir, project=None, *, pdf=False, png=False,
 dpi=300, debug=False, background=True, log=print) -> list[str]`
 :   Render one document; returns its warnings.
+
+`build_booklet(source, out_dir, project=None, *, debug=False,
+background=True, log=print) -> list[str]`
+:   Collate one booklet into `<booklet>.pdf`; returns its warnings.
 
 `svg_to_pdf(svg_paths, out_pdf)`, `svg_to_png(svg_path, out_png, dpi)`
 :   The Inkscape and Ghostscript wrappers.

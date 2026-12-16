@@ -9,6 +9,7 @@ anything. Lengths are millimetres unless suffixed; see
 document: daily                 # name; default: the file stem
 modules: [../shared/extra.py]   # extra module files, relative to this file
 icons: [../shared/icons]        # extra icon directories, relative to this file
+vars: {weekday: ""}             # variables the pages may use, with defaults
 
 page:
   size: [105, 170]              # [w, h] | {width, height} | a named size
@@ -47,12 +48,16 @@ templates:
     theme: {}                   # merged over the document theme
     margins: {}                 # replaces the document margins for this template
     gap: 2.5                    # replaces defaults.gap for this template
+    vars: {}                    # variables for this template; override the document's
 
 pages:
   - front                       # a template name
   - {template: back}            # or a mapping…
   - {template: daily, repeat: 31}          # …repeated: daily-01 … daily-31
   - {template: daily, side: left, name: x} # …with any template key overridden
+  - {template: daily, repeat: 7, as: day}  # …counting: ${day} is 1 … 7
+  - {template: daily, each: {weekday: [MON, TUE]}}  # …once per value
+  - {template: daily, vars: {weekday: SUN}}         # …with a declared variable set
 ```
 
 ## Top level
@@ -66,6 +71,7 @@ pages:
 | `grid` | mapping or number | `2.5` | a bare number is the module grid |
 | `dots` | mapping | | accepted at top level as an alias for `grid.dots` |
 | `defaults.gap` | length | module grid | |
+| `vars` | mapping | `{}` | declared variables and their defaults; see [variables](booklets.md#variables) |
 | `theme` | mapping | | deep-merged over the defaults |
 | `decorations` | list | `[]` | |
 | `templates` | mapping | `{}` | |
@@ -93,7 +99,10 @@ with `dots: true` draw the points strictly inside their rectangle.
 A **template** is a page definition. A **page** is an instance of one, and
 the `pages` list is what gets rendered, in order. A page entry may be a bare
 template name or a mapping with `template` plus any template key to
-override; `repeat: N` expands it to `N` pages named `<name>-01` … `<name>-NN`.
+override; `repeat: N` expands it to `N` pages named `<name>-01` … `<name>-NN`
+(`as: <name>` also sets that variable to `1` … `N`), and
+`each: {<name>: [values…]}` to one page per value, named the same way. A
+page entry's `vars:` sets declared variables for the pages it produces.
 Without `pages`, every template renders once in declaration order.
 
 Page names become part of output file names: `<document>-<nn>-<name>.svg`.
@@ -127,7 +136,10 @@ Each entry is a mapping with `type` and that module's parameters (see the
 
 A bare string is shorthand for `{type: <string>}`, so `- spacer` works.
 
-Any value may reference the theme as `$theme.<path>`.
+Any value may reference the theme as `$theme.<path>`, and any string may
+contain `${name}` to insert a [variable](booklets.md#variables) — the
+built-in `${page}`, `${pages}`, `${document}`, `${booklet}`, or one the
+document or template declares under `vars:`.
 
 ## Decorations
 
@@ -154,7 +166,8 @@ listed in the [decorations guide](../guide/decorations.md).
 
 A YAML syntax error is reported as `<file>: <message>`; an unknown module
 type lists the known ones; an unknown template, page size, unit, anchor or
-orientation names the offending value. All exit 1.
+orientation names the offending value, and an undeclared variable names the
+variable, the page and the file. All exit 1.
 
 ## Requirements
 

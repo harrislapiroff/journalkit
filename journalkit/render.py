@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .geometry import Rect
 from .icons import IconSet
@@ -11,6 +11,7 @@ from .layout import layout_stack
 from .modules import build
 from .svg import Canvas
 from .units import fmt, mm, snap
+from .variables import substitute
 
 
 @dataclass(frozen=True)
@@ -293,8 +294,42 @@ class Renderer:
             warnings=[] if warnings is None else warnings,
         )
 
-    def render_page(self, page_spec) -> tuple[Canvas, RenderContext]:
-        """Render one page; returns the canvas and the context its content saw."""
+    def variables(self, page_spec, page: int | None = None, pages: int | None = None,
+                  booklet: str = "", values: dict | None = None) -> dict:
+        """Every variable a page can use, built-ins included.
+
+        ``page`` and ``pages`` count within the output being built: the
+        document when omitted, or the booklet the caller is assembling.
+        ``values`` are a booklet's, already narrowed to what the page declares.
+        """
+        if page is None:
+            page = next((i for i, p in enumerate(self.doc.pages, start=1) if p is page_spec), 1)
+        if pages is None:
+            pages = len(self.doc.pages)
+        return {**page_spec.vars, **(values or {}), "page": page, "pages": pages,
+                "document": self.doc.name, "booklet": booklet}
+
+    def resolve(self, page_spec, variables: dict):
+        """The page with every ``${name}`` in its content and decorations filled in."""
+        try:
+            return replace(page_spec,
+                           content=substitute(page_spec.content, variables),
+                           decorations=substitute(page_spec.decorations, variables))
+        except ValueError as exc:
+            raise ValueError("%s / %s: %s" % (self.doc.name, page_spec.name, exc)) from None
+
+    def render_page(self, page_spec, variables: dict | None = None) -> tuple[Canvas, RenderContext]:
+        """Render one page; returns the canvas and the context its content saw.
+
+        ``variables`` default to the page's place in its own document.
+        """
+        if variables is None:
+            variables = self.variables(page_spec)
+        page_spec = self.resolve(page_spec, variables)
+        try:
+            shared = substitute(self.doc.decorations, variables)
+        except ValueError as exc:
+            raise ValueError("%s / %s: %s" % (self.doc.name, page_spec.name, exc)) from None
         theme = self.doc.theme.derive(page_spec.theme)
         frame = self.frame(page_spec)
         sheet_page, sheet_content = self.sheet_rect(page_spec)
@@ -312,7 +347,7 @@ class Renderer:
         # The module grid is anchored to the sheet, so the overlay is too.
         if self.debug:
             self._draw_debug(canvas, sheet, sheet_page, sheet_content)
-        decorations = list(self.doc.decorations) + list(page_spec.decorations)
+        decorations = list(shared) + list(page_spec.decorations)
         self._draw_decorations(canvas, sheet, decorations, sheet_page, sheet_content, above=False)
 
         if frame.turn:

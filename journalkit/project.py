@@ -5,6 +5,7 @@ with this shape — every part of it optional except ``templates/``::
 
     my-journal/
       templates/   *.yaml documents, one per printable spread
+      booklets/    *.yaml booklets, collating the documents' pages into one PDF
       modules/     *.py files whose @register decorators add module types
       icons/       *.svg files, looked up by stem before the built-in set
       out/         where `journalkit build` writes (created on demand)
@@ -54,6 +55,19 @@ def import_module_file(path: str | Path) -> object:
     return module
 
 
+def _yaml_files(directory: Path) -> list[Path]:
+    if not directory.is_dir():
+        return []
+    return sorted(p for p in directory.iterdir()
+                  if p.suffix in TEMPLATE_SUFFIXES and p.is_file()
+                  and not p.name.startswith("."))
+
+
+def is_booklet(path: Path) -> bool:
+    """Is this YAML file a booklet rather than a document?"""
+    return Path(path).parent.name == "booklets"
+
+
 @dataclass(frozen=True)
 class Project:
     root: Path
@@ -64,8 +78,8 @@ class Project:
 
         * nothing → the working directory
         * a directory → that directory
-        * a YAML file → its ``templates/`` parent's parent, or failing that
-          the directory the file is in, so a document outside any project
+        * a YAML file → its ``templates/`` or ``booklets/`` parent's parent,
+          or failing that the directory the file is in, so a document outside any project
           still gets a place to write ``out/``.
         """
         if source is None:
@@ -73,7 +87,7 @@ class Project:
         path = Path(source).expanduser().resolve()
         if path.is_dir():
             return cls(path)
-        if path.parent.name == "templates":
+        if path.parent.name in ("templates", "booklets"):
             return cls(path.parent.parent)
         return cls(path.parent)
 
@@ -81,6 +95,10 @@ class Project:
     @property
     def templates_dir(self) -> Path:
         return self.root / "templates"
+
+    @property
+    def booklets_dir(self) -> Path:
+        return self.root / "booklets"
 
     @property
     def modules_dir(self) -> Path:
@@ -99,11 +117,10 @@ class Project:
         return self.templates_dir.is_dir()
 
     def templates(self) -> list[Path]:
-        if not self.templates_dir.is_dir():
-            return []
-        return sorted(p for p in self.templates_dir.iterdir()
-                      if p.suffix in TEMPLATE_SUFFIXES and p.is_file()
-                      and not p.name.startswith("."))
+        return _yaml_files(self.templates_dir)
+
+    def booklets(self) -> list[Path]:
+        return _yaml_files(self.booklets_dir)
 
     def module_files(self) -> list[Path]:
         if not self.modules_dir.is_dir():
@@ -144,7 +161,8 @@ def sources_to_documents(sources: list[str] | None) -> list[tuple[Project, Path]
     """Expand command line SOURCE arguments to ``(project, template)`` pairs.
 
     Each source is a directory (every template in it) or a single YAML file.
-    No sources means the working directory.
+    No sources means the working directory. Booklet files are left out; see
+    :func:`sources_to_booklets`.
     """
     pairs: list[tuple[Project, Path]] = []
     for source in sources or ["."]:
@@ -158,7 +176,22 @@ def sources_to_documents(sources: list[str] | None) -> list[tuple[Project, Path]
                     % project.root)
             pairs.extend((project, t) for t in templates)
         elif path.is_file():
-            pairs.append((Project.locate(path), path.resolve()))
+            if not is_booklet(path):
+                pairs.append((Project.locate(path), path.resolve()))
         else:
             raise FileNotFoundError("no such file or directory: %s" % source)
+    return pairs
+
+
+def sources_to_booklets(sources: list[str] | None) -> list[tuple[Project, Path]]:
+    """``(project, booklet)`` pairs: every ``booklets/*.yaml`` of a directory
+    source, and any source file inside a ``booklets/`` directory."""
+    pairs: list[tuple[Project, Path]] = []
+    for source in sources or ["."]:
+        path = Path(source).expanduser()
+        if path.is_dir():
+            project = Project.locate(path)
+            pairs.extend((project, b) for b in project.booklets())
+        elif path.is_file() and is_booklet(path):
+            pairs.append((Project.locate(path), path.resolve()))
     return pairs

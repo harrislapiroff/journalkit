@@ -5,6 +5,7 @@ A project is a directory with this shape. Only `templates/` is required.
 ```
 my-journal/
   templates/     *.yaml (or *.yml) documents
+  booklets/      *.yaml (or *.yml) booklets, collating the documents' pages
   modules/       *.py files whose @register decorators add module types
   icons/         *.svg icons, looked up by file stem before the built-ins
   out/           output; created on demand, safe to delete
@@ -18,7 +19,7 @@ Every command takes `SOURCE` arguments and turns each into a project:
 |---|---|
 | nothing | the working directory |
 | a directory | that directory |
-| a YAML file inside a `templates/` directory | the directory containing `templates/` |
+| a YAML file inside a `templates/` or `booklets/` directory | the directory containing it |
 | any other YAML file | the directory the file is in |
 
 So `journalkit build ~/journals/mine/templates/daily.yaml` finds
@@ -33,6 +34,14 @@ resolution and uses `DIR` for everything.
 
 `templates/*.yaml` and `*.yml`, sorted by name, skipping dot-files. A
 directory `SOURCE` builds all of them; a file `SOURCE` builds just that one.
+
+## Booklets
+
+`booklets/*.yaml` and `*.yml`, sorted by name, skipping dot-files. A
+directory `SOURCE` builds all of them after its documents; a file `SOURCE`
+inside `booklets/` builds just that booklet. A booklet's references resolve
+against the documents in the same project's `templates/`. See
+[booklets and variables](booklets.md).
 
 ## Modules
 
@@ -67,6 +76,7 @@ The first `<name>.svg` found wins.
 <document>-<nn>-<page>.svg     nn = 1-based page index, zero-padded to 2
 <document>-<nn>-<page>.png     with --png
 <document>.pdf                 with --pdf
+<booklet>.pdf                  every booklet, by build and watch
 preview/preview-01-preview.*   from journalkit preview
 ```
 
