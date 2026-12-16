@@ -127,16 +127,17 @@ UID: JK-CLI-016
 STATUS: Active
 TITLE: Build booklets
 STATEMENT: >>>
-With ``--pdf``, ``build`` shall also write one ``<booklet>.pdf`` per
-booklet found, after the documents, honouring ``--debug`` and
-``--no-background``. Without ``--pdf`` booklets found in a directory source
-shall be skipped silently; a booklet file given explicitly as a source shall
-be built as if ``--pdf`` were given. A booklet shall write no SVG or PNG
-files of its own.
+``build`` shall write one ``<booklet>.pdf`` for every booklet found,
+after the documents, whether or not ``--pdf`` is given, honouring
+``--debug`` and ``--no-background``. A booklet shall write no SVG or PNG
+files of its own. If Inkscape or Ghostscript is missing, each booklet shall
+fail with an error naming the missing tool and pointing to
+``journalkit doctor``; documents shall still build (JK-CLI-015).
 <<<
 RATIONALE: >>>
-A booklet exists only to be printed, so its one output is a PDF; building
-it is opt-in for the same reason ``--pdf`` is.
+``build`` builds what the project contains; a booklet left out silently
+would look stale or missing. A booklet's only output is a PDF, so the
+tools are needed exactly when a project defines one (JK-PRJ-002).
 <<<
 RELATIONS:
 - TYPE: Parent
@@ -172,8 +173,8 @@ UID: JK-CLI-022
 STATUS: Active
 TITLE: Minimal rebuild
 STATEMENT: >>>
-A changed template shall rebuild only that template and, when booklets
-are being built, the booklets that refer to it; a changed booklet shall
+A changed template shall rebuild only that template and the booklets that
+refer to it; a changed booklet shall
 rebuild only that booklet; any other change shall rebuild all of them. Warnings shall be printed under the file that produced
 them.
 <<<

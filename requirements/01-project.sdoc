@@ -26,12 +26,13 @@ STATUS: Active
 TITLE: Minimal runtime dependencies
 STATEMENT: >>>
 JournalKit shall require only Python 3.10 or later and PyYAML to build SVG
-output. Inkscape and Ghostscript shall be needed only for PDF and PNG export,
-booklets included.
+output. Inkscape and Ghostscript shall be needed only for PDF and PNG export
+and for building a project's booklets.
 <<<
 RATIONALE: >>>
 SVG output should work on any machine with Python; the heavier tools are an
-opt-in for print and preview.
+opt-in for print and preview. A booklet exists only as a PDF, so a project
+that defines one has opted in.
 <<<
 
 [REQUIREMENT]
