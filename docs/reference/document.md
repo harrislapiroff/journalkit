@@ -155,3 +155,7 @@ listed in the [decorations guide](../guide/decorations.md).
 A YAML syntax error is reported as `<file>: <message>`; an unknown module
 type lists the known ones; an unknown template, page size, unit, anchor or
 orientation names the offending value. All exit 1.
+
+## Requirements
+
+The format is specified in the [document and page-geometry requirements](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html) (`JK-DOC-…`), and stacking in the [layout requirements](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/04-layout.sdoc.html) (`JK-LAY-…`).

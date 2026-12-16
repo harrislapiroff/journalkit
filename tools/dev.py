@@ -12,6 +12,8 @@ for checking rendered geometry while changing the renderer.
     test     run tests/
     smoke    build the example journal, tests, check, pdf geometry
     clean    delete the example's out/
+    reqs     validate + export requirements/ (StrictDoc), list untested ones,
+             --diff REV for what changed since a revision
     geom     rendered ink geometry in mm, via inkscape --query-all
     ink      sub-grid rects drawn *inside* modules (informational)
     pages    page count + MediaBox of a PDF, in mm
@@ -198,6 +200,107 @@ def cmd_clean(args) -> int:
     return 0
 
 
+REQS = ROOT / "requirements"
+_UID = re.compile(r"^UID:\s*(\S+)", re.M)
+_RELATION = re.compile(r"@relation\(([^)]*)\)")
+
+
+def _strictdoc() -> str | None:
+    venv = ROOT / ".venv" / "bin" / "strictdoc"
+    return str(venv) if venv.exists() else shutil.which("strictdoc")
+
+
+DOCS_SITE = "https://harrislapiroff.github.io/journalkit/"
+_REQ_LINK = re.compile(re.escape(DOCS_SITE) + r"(requirements/[^)#\s\"']+)")
+
+
+def _requirement_blocks(texts) -> dict:
+    """UID -> the requirement's full text, from a set of .sdoc sources."""
+    blocks = {}
+    for text in texts:
+        for block in text.split("[REQUIREMENT]")[1:]:
+            block = block.split("\n[")[0].strip()
+            match = _UID.search(block)
+            if match:
+                blocks[match.group(1)] = block
+    return blocks
+
+
+def _requirement_changes(base: str) -> list[str]:
+    """Markdown lines naming the requirements added, removed or changed since ``base``."""
+    listing = sh(["git", "ls-tree", "--name-only", base, "requirements/"], cwd=ROOT)
+    if listing.returncode != 0:
+        raise SystemExit("git ls-tree %s failed: %s" % (base, listing.stderr.strip()))
+    old_texts = [sh(["git", "show", "%s:%s" % (base, path)], cwd=ROOT).stdout
+                 for path in listing.stdout.split() if path.endswith(".sdoc")]
+    old = _requirement_blocks(old_texts)
+    new = _requirement_blocks(p.read_text() for p in sorted(REQS.glob("*.sdoc")))
+    lines = []
+    for label, uids in (("added", sorted(set(new) - set(old))),
+                        ("removed", sorted(set(old) - set(new))),
+                        ("changed", sorted(u for u in set(new) & set(old) if new[u] != old[u]))):
+        if uids:
+            lines.append("- **%s** (%d): %s" % (label, len(uids), ", ".join(uids)))
+    return lines or ["- no requirement changed"]
+
+
+def cmd_reqs(args) -> int:
+    """Export requirements/ with StrictDoc, then report coverage by tests.
+
+    StrictDoc fails the export on malformed .sdoc and on a test whose
+    @relation names a requirement that does not exist. Links from docs/ into
+    the published requirements must name a page the export wrote. The
+    coverage report is informational: some requirements (packaging, release)
+    have no test. With --diff REV, also write StrictDoc's diff and changelog
+    pages against REV and list the requirements that changed, as Markdown.
+    """
+    uids = sorted(set(_UID.findall("".join(
+        p.read_text() for p in sorted(REQS.glob("*.sdoc"))))))
+    traced = set()
+    for test in sorted((ROOT / "tests").glob("*.py")):
+        for match in _RELATION.findall(test.read_text()):
+            traced.update(t.strip() for t in match.split(",") if t.strip().startswith("JK-"))
+    untested = [u for u in uids if u not in traced]
+    print("%d requirements, %d traced to a test" % (len(uids), len(uids) - len(untested)))
+    if args.untested:
+        for uid in untested:
+            print("  untested  %s" % uid)
+
+    exe = _strictdoc()
+    if exe is None:
+        print("strictdoc not installed: poetry install --with reqs "
+              "(or .venv/bin/pip install strictdoc)")
+        return 1
+    out = REQS / "out"
+    command = [exe, "export", ".", "--output-dir", str(out)]
+    if args.diff:
+        command += ["--generate-diff-git", "%s..HEAD" % args.diff]
+    result = sh(command, cwd=ROOT)
+    if result.returncode != 0:
+        print((result.stdout + result.stderr).rstrip())
+        return result.returncode
+    html = out / "html"
+    print("ok   exported to %s" % (html / "index.html").relative_to(ROOT))
+
+    # The published copy lives at <site>/requirements/, so a docs link to
+    # <site>/requirements/<path> must match <html>/<path>.
+    broken = []
+    for page in sorted((ROOT / "docs").rglob("*.md")):
+        for target in _REQ_LINK.findall(page.read_text()):
+            if not (html / target.split("/", 1)[1]).is_file():
+                broken.append("%s -> %s" % (page.relative_to(ROOT), target))
+    for line in broken:
+        print("FAIL docs link to a page the export did not write: %s" % line)
+    if broken:
+        return 1
+
+    if args.diff:
+        print("\n### Requirements changed since `%s`\n" % args.diff[:12])
+        print("\n".join(_requirement_changes(args.diff)))
+        print("\nStrictDoc's side-by-side view: `diff.html` and `changelog.html` in the export.")
+    return 0
+
+
 def _step(title, result: subprocess.CompletedProcess, tail=None) -> int:
     print("\n=== %s ===" % title)
     text = result.stdout.rstrip()
@@ -241,6 +344,10 @@ def main(argv=None) -> int:
     sub.add_parser("test", help="run the test suite").set_defaults(func=cmd_test)
     sub.add_parser("smoke", help="build the example, tests, check, pdf geometry").set_defaults(func=cmd_smoke)
     sub.add_parser("clean", help="delete examples/journal/out and dist/").set_defaults(func=cmd_clean)
+    p = sub.add_parser("reqs", help="validate + export requirements/ with StrictDoc")
+    p.add_argument("--untested", action="store_true", help="list requirements no test names")
+    p.add_argument("--diff", metavar="REV", help="also write diff/changelog pages against git REV")
+    p.set_defaults(func=cmd_reqs)
 
     p = sub.add_parser("geom", help="rendered ink geometry in mm (inkscape)")
     p.add_argument("svg")

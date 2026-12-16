@@ -99,6 +99,7 @@ custom types.
 | `tools/dev.py test` | the test suite |
 | `tools/dev.py smoke` | **everything end to end** on `examples/journal` |
 | `tools/dev.py clean` | delete `examples/journal/out` and `dist/` |
+| `tools/dev.py reqs [--untested] [--diff REV]` | validate + export `requirements/` with StrictDoc; coverage by tests; with `--diff`, what changed since `REV` |
 | `tools/dev.py geom <svg> [--min-size N]` | rendered ink geometry in mm, via Inkscape |
 | `tools/dev.py ink [svg…] [--grid N]` | sub-grid geometry drawn *inside* modules (informational) |
 | `tools/dev.py pages <pdf>` | page count + MediaBox in mm |

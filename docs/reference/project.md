@@ -82,3 +82,7 @@ modules/stamp.py         a small module type the template uses
 
 It never overwrites an existing file, so it is safe to re-run in a project
 to recover a deleted starter file.
+
+## Requirements
+
+The project directory is specified in the [product and project requirements](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/01-project.sdoc.html) (`JK-PRJ-…`).

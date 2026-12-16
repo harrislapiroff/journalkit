@@ -1,0 +1,36 @@
+name: requirements
+
+on:
+  push:
+    paths: ["requirements/**", "tests/**", "docs/**", "strictdoc_config.py", "tools/dev.py", ".github/workflows/requirements.yml"]
+  pull_request:
+    paths: ["requirements/**", "tests/**", "docs/**", "strictdoc_config.py", "tools/dev.py", ".github/workflows/requirements.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  strictdoc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The pull-request diff reads the base revision's requirements.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "strictdoc>=0.33,<0.34"
+      # Fails on malformed .sdoc, on a test @relation naming no requirement,
+      # or on a docs/ link to a requirements page the export did not write.
+      - if: github.event_name != 'pull_request'
+        run: python tools/dev.py reqs
+      # On a pull request, also list the requirements it adds, removes or
+      # changes in the job summary, and add StrictDoc's diff.html and
+      # changelog.html to the uploaded export.
+      - if: github.event_name == 'pull_request'
+        run: python tools/dev.py reqs --diff "${{ github.event.pull_request.base.sha }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: requirements-html
+          path: requirements/out/html

@@ -26,7 +26,7 @@ Two layers, deliberately:
   checkout: built-in icons come from `journalkit/icons/` as package data,
   the `init` scaffold from `journalkit/scaffold/`, and everything else from
   the user's project (`journalkit/project.py`).
-- **`tools/dev.py`** is for working on the repo: `test`, `smoke`, `clean`,
+- **`tools/dev.py`** is for working on the repo: `test`, `smoke`, `clean`, `reqs`,
   and the measurement tools `geom`, `ink`, `pages`. pipx never installs it.
 
 `examples/journal/` is a real three-document project that the tests and smoke
@@ -36,6 +36,34 @@ templates are the test fixtures — keep them building.
 
 To drive, screenshot, or verify the renderer, use the `run-journalkit` skill
 (`.claude/skills/run-journalkit/SKILL.md`).
+
+## Requirements
+
+`requirements/*.sdoc` are the product's requirements, kept with
+[StrictDoc](https://strictdoc.readthedocs.io) and configured by
+`strictdoc_config.py`. UIDs are `JK-<AREA>-<NNN>` (`PRJ`, `CLI`, `DOC`,
+`LAY`, `REN`, `MOD`, `THM`, `QA`); never renumber or reuse one — retire it
+with `STATUS: Retired`.
+
+```sh
+poetry install --with reqs              # StrictDoc is an optional group
+.venv/bin/python tools/dev.py reqs --untested   # validate, export, coverage
+```
+
+A test names what it verifies in its docstring:
+`@relation(JK-LAY-011, scope=function)`. It must be the docstring, not a
+comment — StrictDoc only links docstring markers back to the requirement.
+An unknown UID fails the export, and the `requirements` workflow runs it.
+
+The export is published with the docs site at `/requirements/`, and each
+`docs/reference/` page ends with a link to its requirements. StrictDoc puts
+the checkout's directory name in its paths, so those links read
+`…/requirements/journalkit/requirements/<file>.sdoc.html` (`#<UID>` for one
+requirement); `reqs` fails on a link the export did not write, which also
+means it must run from a checkout named `journalkit`. On a pull request the
+workflow runs `reqs --diff <base>`, which lists added, removed and changed
+UIDs in the job summary and adds `diff.html`/`changelog.html` to the
+uploaded export.
 
 ## Releasing
 
@@ -110,4 +138,4 @@ git tag v0.3.0 && git push origin v0.3.0
   explanation), with `README.md` as the short version; anything only the
   checkout needs goes here or in the skill. `.venv/bin/zensical build
   --strict` must pass; the Pages workflow runs it on push. When a module, CLI flag or theme key changes, the matching
-  reference page changes in the same commit.
+  reference page and requirement change in the same commit.

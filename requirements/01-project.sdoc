@@ -1,0 +1,199 @@
+[DOCUMENT]
+TITLE: JournalKit — Product and project directory
+
+[TEXT]
+STATEMENT: >>>
+Requirements on JournalKit as an installable product, and on the project
+directory every command operates on. User-facing detail lives in
+``docs/reference/project.md``; this document states what must hold.
+<<<
+
+[[SECTION]]
+TITLE: Distribution
+
+[REQUIREMENT]
+UID: JK-PRJ-001
+STATUS: Active
+TITLE: Installable command-line tool
+STATEMENT: >>>
+JournalKit shall be distributed as a Python package that installs a
+``journalkit`` console command, installable with pipx from PyPI.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-002
+STATUS: Active
+TITLE: Minimal runtime dependencies
+STATEMENT: >>>
+JournalKit shall require only Python 3.10 or later and PyYAML to build SVG
+output. Inkscape and Ghostscript shall be needed only for PDF and PNG export.
+<<<
+RATIONALE: >>>
+SVG output should work on any machine with Python; the heavier tools are an
+opt-in for print and preview.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-003
+STATUS: Active
+TITLE: Package data travels with the wheel
+STATEMENT: >>>
+The installed package shall carry its built-in icons, the bundled
+Montserrat Regular, Medium and Bold fonts with their OFL licence, and the
+``init`` scaffold, so that no command depends on a source checkout.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-004
+STATUS: Active
+TITLE: Single source of the version
+STATEMENT: >>>
+The version shall be defined only in ``pyproject.toml``;
+``journalkit.__version__`` shall read it back from the installed package
+metadata.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-005
+STATUS: Active
+TITLE: Release on version tag
+STATEMENT: >>>
+Pushing a ``v*`` tag shall publish the package to PyPI through trusted
+publishing, and the release shall be refused if the tag does not match the
+version in ``pyproject.toml``.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-006
+STATUS: Active
+TITLE: Python API
+STATEMENT: >>>
+Everything the command does shall be available from Python:
+``journalkit.spec.load`` shall read a document and
+``journalkit.render.Renderer`` shall render it to SVG text, page by page.
+Names not beginning with ``_`` shall be stable within a minor version.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Project directory
+
+[REQUIREMENT]
+UID: JK-PRJ-010
+STATUS: Active
+TITLE: Project layout
+STATEMENT: >>>
+A project shall be a directory containing ``templates/`` and, optionally,
+``modules/``, ``icons/`` and ``out/``. Only ``templates/`` shall be
+required.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-011
+STATUS: Active
+TITLE: Source resolution
+STATEMENT: >>>
+Every command that takes sources shall resolve each to a project: no source
+means the working directory; a directory is that project; a YAML file inside
+a ``templates/`` directory belongs to the directory containing
+``templates/``; any other YAML file belongs to the directory it is in.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-012
+STATUS: Active
+TITLE: Project override
+STATEMENT: >>>
+``--project DIR`` on ``build``, ``watch``, ``check`` and ``preview`` shall
+override source resolution and use ``DIR``'s ``modules/``, ``icons/`` and
+``out/``.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-013
+STATUS: Active
+TITLE: Template discovery
+STATEMENT: >>>
+A directory source shall build every ``templates/*.yaml`` and
+``templates/*.yml`` file, sorted by name and skipping dot-files; a file
+source shall build only that file.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-014
+STATUS: Active
+TITLE: Project module auto-loading
+STATEMENT: >>>
+Every ``modules/*.py`` file not starting with ``_`` or ``.`` shall be
+imported by file path, sorted by name, once per process, before any document
+of the project is loaded. The files shall need no ``__init__.py``.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-015
+STATUS: Active
+TITLE: Per-document module files
+STATEMENT: >>>
+A document may list extra module files under ``modules:``, resolved relative
+to the document. A file listed more than once, or by several documents,
+shall be imported once.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-016
+STATUS: Active
+TITLE: Icon lookup order
+STATEMENT: >>>
+``icon: <name>`` shall resolve to the first ``<name>.svg`` found in, in
+order: the directories listed under the document's ``icons:`` (relative to
+the document), the project's ``icons/``, and the icons shipped with
+JournalKit.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-017
+STATUS: Active
+TITLE: Output location and naming
+STATEMENT: >>>
+Output shall be written to the project's ``out/`` (created on demand) or to
+the directory given by ``-o``. Files shall be named
+``<document>-<nn>-<page>.svg`` and ``.png`` with ``nn`` the 1-based page
+index zero-padded to two digits, and ``<document>.pdf`` for the PDF.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-018
+STATUS: Active
+TITLE: Standalone documents
+STATEMENT: >>>
+A single YAML document outside any project shall still build, with no
+project modules or icons.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Scaffold
+
+[REQUIREMENT]
+UID: JK-PRJ-020
+STATUS: Active
+TITLE: Starter project
+STATEMENT: >>>
+``journalkit init [DIRECTORY]`` shall write ``README.md``,
+``templates/daily.yaml`` (a recto/verso document) and ``modules/stamp.py``
+(a worked example of a project module type that the template uses) into the
+directory, creating it if needed.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-021
+STATUS: Active
+TITLE: Scaffold never overwrites
+STATEMENT: >>>
+``init`` shall never overwrite an existing file; it shall list existing
+files as kept, so it is safe to re-run to recover a deleted starter file.
+<<<
+
+[[/SECTION]]

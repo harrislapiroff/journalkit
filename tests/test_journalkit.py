@@ -29,6 +29,7 @@ def close(a, b, tol=0.01):
 
 # --------------------------------------------------------------------------
 def test_units():
+    """@relation(JK-DOC-002, JK-DOC-003, scope=function)"""
     assert close(mm(5), 5.0)
     assert close(mm("5mm"), 5.0)
     assert close(mm("0.25pt"), 0.0882)
@@ -41,6 +42,7 @@ def test_units():
 
 
 def test_geometry():
+    """@relation(JK-DOC-001, scope=function)"""
     r = Rect(10, 20, 30, 40)
     assert (r.right, r.bottom, r.cx, r.cy) == (40, 60, 25, 40)
     assert r.inset(5) == Rect(15, 25, 20, 30)
@@ -72,6 +74,7 @@ def _context(**overrides):
 
 
 def test_fill_absorbs_leftover_exactly():
+    """@relation(JK-LAY-011, scope=function)"""
     ctx = _context()
     children = [
         build({"type": "box", "height": 10}, ctx),
@@ -86,6 +89,7 @@ def test_fill_absorbs_leftover_exactly():
 
 
 def test_fill_shares_by_weight_and_stays_on_grid():
+    """@relation(JK-LAY-011, JK-LAY-012, scope=function)"""
     ctx = _context()
     children = [
         build({"type": "box", "height": "fill"}, ctx),
@@ -98,6 +102,7 @@ def test_fill_shares_by_weight_and_stays_on_grid():
 
 
 def test_off_grid_height_is_snapped_and_warned():
+    """@relation(JK-LAY-013, scope=function)"""
     ctx = _context()
     children = [build({"type": "box", "height": 11}, ctx)]
     placements = layout_stack(children, Rect(0, 0, 75, 100), 2.5, 2.5, ctx)
@@ -111,6 +116,8 @@ def test_intrinsic_height_is_snapped_without_warning():
     A heading's intrinsic 7.5mm cannot sit on a 2mm grid, and no template can
     fix that — warning about it would put an unactionable line under every
     heading on a 2mm page.
+
+    @relation(JK-LAY-014, scope=function)
     """
     ctx = _context(grid=2.0)
     children = [build({"type": "heading", "text": "MORNING"}, ctx)]
@@ -126,6 +133,7 @@ def test_intrinsic_height_is_snapped_without_warning():
 
 
 def test_overflow_warns():
+    """@relation(JK-LAY-015, scope=function)"""
     ctx = _context()
     children = [build({"type": "box", "height": 200}, ctx)]
     layout_stack(children, Rect(0, 0, 75, 100), 2.5, 2.5, ctx)
@@ -134,6 +142,7 @@ def test_overflow_warns():
 
 # --------------------------------------------------------------------------
 def test_dots_are_page_anchored_and_strictly_inside():
+    """@relation(JK-DOC-032, JK-REN-010, scope=function)"""
     ctx = _context()
     top = list(ctx.dot_points(Rect(25, 142.5, 75, 20)))
     assert (30.0, 147.5) in [(round(x, 3), round(y, 3)) for x, y in top]
@@ -149,7 +158,10 @@ def test_dots_are_page_anchored_and_strictly_inside():
 
 
 def test_dots_keep_clear_of_a_label():
-    """A dot must never land in the ink of the label above it."""
+    """A dot must never land in the ink of the label above it.
+
+    @relation(JK-REN-012, scope=function)
+    """
     ctx = _context()
     # A box whose first lattice row (y=27.5) falls inside the label's cap band.
     # State the mode explicitly: the document's own theme may choose either.
@@ -170,7 +182,10 @@ def test_dots_keep_clear_of_a_label():
 
 
 def test_label_clearance_does_not_over_reach():
-    """A label that already clears the first dot row must cost no dots."""
+    """A label that already clears the first dot row must cost no dots.
+
+    @relation(JK-REN-012, scope=function)
+    """
     ctx = _context()
     module = build({"type": "box", "label": "GRATITUDE", "dots": True,
                     "theme": {"dots": {"reserve_label": "band"}}}, ctx)
@@ -182,6 +197,7 @@ def test_label_clearance_does_not_over_reach():
 
 
 def test_unlabelled_module_reserves_nothing():
+    """@relation(JK-REN-012, scope=function)"""
     ctx = _context()
     module = build({"type": "box", "dots": True,
                     "theme": {"dots": {"reserve_label": "band"}}}, ctx)
@@ -189,6 +205,7 @@ def test_unlabelled_module_reserves_nothing():
 
 
 def test_label_clearance_modes():
+    """@relation(JK-REN-012, scope=function)"""
     ctx = _context()
     rect = Rect(25, 25, 75, 22.5)
 
@@ -213,7 +230,10 @@ def test_label_clearance_modes():
 
 def test_bundled_font_is_found_first():
     """The default family resolves to the copy inside the package, wherever
-    the build runs and whatever else is installed."""
+    the build runs and whatever else is installed.
+
+    @relation(JK-REN-022, scope=function)
+    """
     from journalkit import fontmetrics
 
     for weight in (400, 500, 700):
@@ -224,7 +244,10 @@ def test_bundled_font_is_found_first():
 
 
 def test_text_is_drawn_as_outlines():
-    """No <text> in the output: the page depends on no installed font."""
+    """No <text> in the output: the page depends on no installed font.
+
+    @relation(JK-REN-020, scope=function)
+    """
     document = spec.load(EXAMPLE / "templates" / "daily.yaml")
     pages = Renderer(document).render_all()
     for _, svg in pages:
@@ -244,6 +267,7 @@ def test_text_is_drawn_as_outlines():
 
 
 def test_outline_can_be_switched_off():
+    """@relation(JK-REN-021, scope=function)"""
     ctx = _context()
     module = build({"type": "text", "text": "HELLO", "theme": {"font": {"outline": False}}}, ctx)
     from journalkit.svg import Canvas
@@ -254,6 +278,7 @@ def test_outline_can_be_switched_off():
 
 
 def test_font_metrics_are_read_from_the_font():
+    """@relation(JK-REN-023, scope=function)"""
     from journalkit import fontmetrics
 
     metrics = fontmetrics.load("Montserrat", 500)
@@ -273,6 +298,7 @@ def test_font_metrics_are_read_from_the_font():
 
 
 def test_unknown_font_falls_back_without_raising():
+    """@relation(JK-REN-024, scope=function)"""
     from journalkit import fontmetrics
 
     assert fontmetrics.load("NoSuchFamilyXYZ", 400) is None
@@ -287,6 +313,7 @@ def test_unknown_font_falls_back_without_raising():
 
 
 def test_dot_spacing_override_per_module():
+    """@relation(JK-REN-011, scope=function)"""
     ctx = _context()
     fine = list(ctx.dot_points(Rect(25, 25, 10, 10), spacing=2.5))
     coarse = list(ctx.dot_points(Rect(25, 25, 10, 10)))
@@ -295,7 +322,10 @@ def test_dot_spacing_override_per_module():
 
 # --------------------------------------------------------------------------
 def test_ink_recolours_every_role():
-    """One `ink` value stands behind stroke, text, dots and rules."""
+    """One `ink` value stands behind stroke, text, dots and rules.
+
+    @relation(JK-THM-010, JK-THM-011, scope=function)
+    """
     from journalkit.theme import Theme
 
     roles = ["stroke", "label.colour", "heading.colour", "dots.colour", "lines.colour"]
@@ -314,6 +344,7 @@ def test_ink_recolours_every_role():
 
 
 def test_theme_indirection_is_general_and_guards_cycles():
+    """@relation(JK-THM-003, scope=function)"""
     from journalkit.theme import Theme
 
     theme = Theme({"accent": "#c00", "heading": {"colour": "$theme.accent"}})
@@ -333,17 +364,20 @@ def test_theme_indirection_is_general_and_guards_cycles():
 
 
 def test_margins_mirror():
+    """@relation(JK-DOC-022, scope=function)"""
     margins = spec.Margins.parse({"top": 2.5, "bottom": 7.5, "inner": 25, "outer": 5})
     assert margins.for_side("right") == (2.5, 5.0, 7.5, 25.0)
     assert margins.for_side("left") == (2.5, 25.0, 7.5, 5.0)
 
 
 def test_explicit_left_right_disables_mirroring():
+    """@relation(JK-DOC-024, scope=function)"""
     margins = spec.Margins.parse({"left": 12, "right": 8})
     assert margins.for_side("right") == margins.for_side("left")
 
 
 def test_decoration_anchor_mirrors():
+    """@relation(JK-DOC-052, scope=function)"""
     page = Rect(0, 0, 105, 170)
     recto = Rect(25, 2.5, 75, 160)
     verso = Rect(5, 2.5, 75, 160)
@@ -367,6 +401,8 @@ def test_back_page_is_mirrored():
     Every figure is derived from the document, so redesigning the notebook —
     its margins, its grid, its page size — cannot break this test. Only the
     mirroring actually failing can.
+
+    @relation(JK-DOC-022, JK-DOC-023, JK-QA-004, scope=function)
     """
     document = spec.load(EXAMPLE / "templates" / "daily.yaml")
     renderer = Renderer(document)
@@ -397,7 +433,10 @@ def test_back_page_is_mirrored():
 
 
 def test_habit_grid_is_built_in():
-    """The tracker needs no `modules:` key — it ships with JournalKit."""
+    """The tracker needs no `modules:` key — it ships with JournalKit.
+
+    @relation(JK-MOD-016, scope=function)
+    """
     from journalkit.modules import REGISTRY
 
     assert "habit_grid" in REGISTRY
@@ -420,6 +459,7 @@ def test_habit_grid_is_built_in():
 
 # --------------------------------------------------------------------------
 def test_project_locate():
+    """@relation(JK-PRJ-011, scope=function)"""
     daily = EXAMPLE / "templates" / "daily.yaml"
     assert Project.locate(EXAMPLE).root == EXAMPLE, "a directory is itself"
     assert Project.locate(daily).root == EXAMPLE, "a file in templates/ climbs out of it"
@@ -436,6 +476,7 @@ def _scaffold(tmp: Path) -> Path:
 
 
 def test_init_scaffolds_and_never_overwrites():
+    """@relation(JK-PRJ-020, JK-PRJ-021, scope=function)"""
     import tempfile
     from journalkit import cli
 
@@ -449,7 +490,10 @@ def test_init_scaffolds_and_never_overwrites():
 
 
 def test_project_modules_autoload():
-    """modules/*.py register their types with no `modules:` key in the YAML."""
+    """modules/*.py register their types with no `modules:` key in the YAML.
+
+    @relation(JK-PRJ-014, JK-MOD-030, JK-MOD-032, scope=function)
+    """
     import tempfile
     from journalkit.modules import REGISTRY
 
@@ -469,7 +513,10 @@ def test_project_modules_autoload():
 
 
 def test_packaged_icons_resolve_without_project_icons_dir():
-    """The example has no icons/; `icon: sunrise` must come from the package."""
+    """The example has no icons/; `icon: sunrise` must come from the package.
+
+    @relation(JK-PRJ-016, JK-REN-033, scope=function)
+    """
     assert not (EXAMPLE / "icons").exists()
     document = spec.load(EXAMPLE / "templates" / "daily.yaml")
     assert document.icon_dirs[-1] == spec.BUILTIN_ICONS
@@ -480,6 +527,7 @@ def test_packaged_icons_resolve_without_project_icons_dir():
 
 
 def test_build_writes_into_project_out():
+    """@relation(JK-PRJ-017, JK-CLI-010, scope=function)"""
     import tempfile
     from journalkit import cli
 
@@ -495,6 +543,7 @@ def test_build_writes_into_project_out():
 
 
 def test_grid_check_passes_on_the_example():
+    """@relation(JK-CLI-040, JK-QA-002, scope=function)"""
     from journalkit.checks import check_grid
 
     lines = []
@@ -504,6 +553,7 @@ def test_grid_check_passes_on_the_example():
 
 
 def test_repeat_expands_pages(tmp_path=None):
+    """@relation(JK-DOC-012, scope=function)"""
     import tempfile
 
     source = """
@@ -524,6 +574,7 @@ pages:
 
 # --------------------------------------------------------------------------
 def test_frame_round_trips_and_puts_the_binding_at_the_bottom():
+    """@relation(JK-DOC-041, scope=function)"""
     for side, binding_x in (("right", 0.0), ("left", 105.0)):
         frame = Frame.for_page(105, 170, side, "landscape")
         width, height = frame.size
@@ -562,6 +613,7 @@ templates:
 
 
 def test_landscape_turns_the_content_but_not_the_sheet():
+    """@relation(JK-DOC-041, JK-DOC-042, scope=function)"""
     for side in ("right", "left"):
         document = _landscape_document(side)
         renderer = Renderer(document)
@@ -585,6 +637,7 @@ def test_landscape_turns_the_content_but_not_the_sheet():
 
 
 def test_landscape_dots_stay_on_the_sheet_lattice():
+    """@relation(JK-DOC-042, scope=function)"""
     document = _landscape_document("right")
     renderer = Renderer(document)
     _, ctx = renderer.render_page(document.pages[0])
@@ -599,6 +652,7 @@ def test_landscape_dots_stay_on_the_sheet_lattice():
 
 
 def test_unknown_orientation_is_an_error():
+    """@relation(JK-DOC-040, scope=function)"""
     try:
         _load_source("templates: {p: {orientation: sideways, content: []}}")
     except ValueError as exc:
@@ -608,6 +662,7 @@ def test_unknown_orientation_is_an_error():
 
 
 def test_grid_check_measures_landscape_against_the_sheet():
+    """@relation(JK-CLI-041, scope=function)"""
     from journalkit.checks import check_grid
     import tempfile
 
@@ -631,6 +686,7 @@ templates: {cal: {side: %s, orientation: landscape, content: [{type: box, height
 
 
 def test_month_grid_is_built_in():
+    """@relation(JK-MOD-017, scope=function)"""
     from journalkit.modules import REGISTRY
 
     assert "month_grid" in REGISTRY
@@ -657,6 +713,7 @@ def test_month_grid_is_built_in():
 
 
 def test_month_grid_rejects_bad_options_and_takes_units():
+    """@relation(JK-MOD-018, scope=function)"""
     from journalkit.svg import Canvas
 
     ctx = _context()
@@ -677,6 +734,7 @@ def test_month_grid_rejects_bad_options_and_takes_units():
 
 
 def test_landscape_dot_origin_override_is_in_turned_coordinates():
+    """@relation(JK-DOC-043, scope=function)"""
     document = _landscape_document("right")
     _, ctx = Renderer(document).render_page(document.pages[0])
     # An origin given by a module on its side is a point as the module sees
@@ -689,6 +747,7 @@ def test_landscape_dot_origin_override_is_in_turned_coordinates():
 
 
 def test_landscape_debug_overlay_is_drawn_on_the_sheet():
+    """@relation(JK-CLI-013, JK-DOC-042, scope=function)"""
     document = _landscape_document("right")
     renderer = Renderer(document, debug=True)
     canvas, ctx = renderer.render_page(document.pages[0])
@@ -702,6 +761,7 @@ def test_landscape_debug_overlay_is_drawn_on_the_sheet():
 
 
 def test_month_grid_slots_stay_in_their_cell_and_tick_clears_little():
+    """@relation(JK-MOD-017, scope=function)"""
     from journalkit.svg import Canvas
 
     ctx = _context()
@@ -724,6 +784,7 @@ def test_month_grid_slots_stay_in_their_cell_and_tick_clears_little():
 
 
 def test_month_grid_warns_when_a_day_name_overflows():
+    """@relation(JK-MOD-018, scope=function)"""
     from journalkit.svg import Canvas
 
     ctx = _context()

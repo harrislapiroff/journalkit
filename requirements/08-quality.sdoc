@@ -1,0 +1,117 @@
+[DOCUMENT]
+TITLE: JournalKit — Quality and development
+
+[TEXT]
+STATEMENT: >>>
+Requirements on how the repository verifies itself. These concern the
+checkout, not the installed tool.
+<<<
+
+[[SECTION]]
+TITLE: Verification
+
+[REQUIREMENT]
+UID: JK-QA-001
+STATUS: Active
+TITLE: Test suite
+STATEMENT: >>>
+The repository shall carry an automated test suite, run with
+``tools/dev.py test``.
+<<<
+
+[REQUIREMENT]
+UID: JK-QA-002
+STATUS: Active
+TITLE: Example project
+STATEMENT: >>>
+``examples/journal/`` shall be a complete multi-document project exercising
+both grids, mirroring, the habit tracker, a landscape page, the month grid
+and packaged icons. It shall build without errors and pass
+``journalkit check``.
+<<<
+
+[REQUIREMENT]
+UID: JK-QA-003
+STATUS: Active
+TITLE: Smoke run
+STATEMENT: >>>
+``tools/dev.py smoke`` shall build the example, run the tests, run
+``journalkit check`` and verify the PDF's page geometry.
+<<<
+
+[REQUIREMENT]
+UID: JK-QA-004
+STATUS: Active
+TITLE: Tests assert properties, not coordinates
+STATEMENT: >>>
+Tests and ``journalkit check`` shall derive every expected figure from the
+document under test rather than pin the example's exact geometry.
+<<<
+RATIONALE: >>>
+A redesign of the example should change the output without breaking the
+checks.
+<<<
+
+[REQUIREMENT]
+UID: JK-QA-005
+STATUS: Active
+TITLE: Requirements traceability
+STATEMENT: >>>
+Requirements shall be kept as StrictDoc documents under ``requirements/``
+and shall export without errors. Tests that verify a requirement shall name
+it with a ``@relation`` marker.
+<<<
+
+[REQUIREMENT]
+UID: JK-QA-006
+STATUS: Active
+TITLE: Published requirements
+STATEMENT: >>>
+The exported requirements shall be published with the documentation site,
+under ``requirements/``. Each reference page shall link to the requirements
+it describes, and a link from ``docs/`` to a requirements page the export
+did not write shall fail the build.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-QA-005
+
+[REQUIREMENT]
+UID: JK-QA-007
+STATUS: Active
+TITLE: Requirement changes shown on pull requests
+STATEMENT: >>>
+For a pull request, CI shall list the requirements it adds, removes or
+changes against its base, and shall make StrictDoc's side-by-side diff and
+changelog of the requirements available.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-QA-005
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Documentation
+
+[REQUIREMENT]
+UID: JK-QA-010
+STATUS: Active
+TITLE: User documentation
+STATEMENT: >>>
+User documentation shall live in ``docs/`` in a tutorial / guide /
+reference / explanation layout and shall build with
+``zensical build --strict``; it shall be published to GitHub Pages on push
+to ``main``.
+<<<
+
+[REQUIREMENT]
+UID: JK-QA-011
+STATUS: Active
+TITLE: Reference kept in step
+STATEMENT: >>>
+When a module, CLI flag or theme key changes, the matching reference page
+and requirement shall change in the same commit.
+<<<
+
+[[/SECTION]]

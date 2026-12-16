@@ -1,0 +1,272 @@
+[DOCUMENT]
+TITLE: JournalKit — Command line
+
+[TEXT]
+STATEMENT: >>>
+Requirements on the ``journalkit`` command. User-facing detail lives in
+``docs/reference/cli.md``.
+<<<
+
+[[SECTION]]
+TITLE: Common behaviour
+
+[REQUIREMENT]
+UID: JK-CLI-001
+STATUS: Active
+TITLE: Subcommands
+STATEMENT: >>>
+The ``journalkit`` command shall provide the subcommands ``build``,
+``watch``, ``preview``, ``check``, ``modules``, ``doctor`` and ``init``.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-002
+STATUS: Active
+TITLE: Version flag
+STATEMENT: >>>
+``journalkit --version`` shall print ``journalkit <version>``.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-003
+STATUS: Active
+TITLE: Exit codes
+STATEMENT: >>>
+Commands shall exit ``0`` on success, ``1`` on an error (an unreadable
+document, a missing tool, a failed check), and ``2`` when ``--strict`` is
+given and any document warned.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-004
+STATUS: Active
+TITLE: Warnings are non-fatal by default
+STATEMENT: >>>
+Warnings (a height snapped to the grid, content that overflows) shall be
+written to stderr, prefixed with the document and page, and shall not
+change the exit code unless ``--strict`` is given.
+<<<
+RATIONALE: >>>
+Output that warned is still useful for looking at; ``--strict`` exists for
+scripts.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-005
+STATUS: Active
+TITLE: Errors name the offending value
+STATEMENT: >>>
+A YAML syntax error shall be reported as ``<file>: <message>``; an unknown
+module type shall list the known types; an unknown template, page size,
+unit, anchor or orientation shall name the offending value.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: build
+
+[REQUIREMENT]
+UID: JK-CLI-010
+STATUS: Active
+TITLE: Build SVG
+STATEMENT: >>>
+``journalkit build [SOURCE ...]`` shall render every page of every
+document found to one SVG file per page and print one line per file
+written to stdout.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-011
+STATUS: Active
+TITLE: Build PDF
+STATEMENT: >>>
+With ``--pdf``, ``build`` shall also write one multi-page
+``<document>.pdf`` per document, using Inkscape for each page and
+Ghostscript to join more than one page.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-012
+STATUS: Active
+TITLE: Build PNG
+STATEMENT: >>>
+With ``--png``, ``build`` shall also write one PNG per page using Inkscape,
+at ``--dpi`` resolution (default 300).
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-013
+STATUS: Active
+TITLE: Debug overlay
+STATEMENT: >>>
+With ``--debug``, rendered pages shall overlay the module grid and the
+content rectangle, drawn in sheet coordinates.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-014
+STATUS: Active
+TITLE: Background
+STATEMENT: >>>
+Pages shall be drawn on a white page fill unless ``--no-background`` is
+given.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-015
+STATUS: Active
+TITLE: Failure isolation
+STATEMENT: >>>
+A document that fails to build shall be reported and the remaining
+documents shall still be built; the exit code shall then be ``1``.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: watch
+
+[REQUIREMENT]
+UID: JK-CLI-020
+STATUS: Active
+TITLE: Rebuild on change
+STATEMENT: >>>
+``journalkit watch`` shall accept the rendering options of ``build`` and
+rebuild whenever an input changes, until interrupted, polling every
+``--interval`` seconds (default 0.4).
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-021
+STATUS: Active
+TITLE: What is watched
+STATEMENT: >>>
+``watch`` shall watch each project's ``templates/``, ``modules/`` and
+``icons/`` and the installed ``journalkit`` package, and pick up files that
+appear while watching.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-022
+STATUS: Active
+TITLE: Minimal rebuild
+STATEMENT: >>>
+A changed template shall rebuild only that template; any other change shall
+rebuild all of them. Warnings shall be printed under the file that produced
+them.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: preview
+
+[REQUIREMENT]
+UID: JK-CLI-030
+STATUS: Active
+TITLE: Preview from stdin
+STATEMENT: >>>
+``journalkit preview`` shall read a ``content:`` list of modules from
+standard input, render it into a throwaway 105 × 170 mm recto with a 2.5 mm
+module grid, 5 mm dots and the default theme, and write
+``<project>/out/preview/preview-01-preview.svg`` and ``.png`` (``--dpi``
+default 150).
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-031
+STATUS: Active
+TITLE: Preview loads modules
+STATEMENT: >>>
+``preview`` shall load the project's ``modules/`` and any files given with
+the repeatable ``--modules FILE``, and shall accept ``--debug``.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: check
+
+[REQUIREMENT]
+UID: JK-CLI-040
+STATUS: Active
+TITLE: Grid check
+STATEMENT: >>>
+``journalkit check`` shall verify, by driving the layout engine, that every
+module placement on every page, recursively through containers, lies on the
+document's module grid, and exit ``1`` if any does not.
+<<<
+RATIONALE: >>>
+Module placement on the grid is the invariant the whole layout rests on;
+what a module draws inside its own rectangle is its own business and is not
+checked.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-041
+STATUS: Active
+TITLE: Incommensurate pages are noted, not failed
+STATEMENT: >>>
+A page whose content rectangle is itself off the module lattice shall be
+reported as a per-page note, and its placements shall be checked relative to
+that page's offset, so a module drifting off the grid still fails.
+Landscape pages shall be measured against the sheet.
+<<<
+RATIONALE: >>>
+A page that cannot hold its grid (for example a 105 mm page on a 2 mm grid)
+is a design choice; a drifting module is a bug. The check must not be
+loosened to hide the note.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-042
+STATUS: Active
+TITLE: Font check
+STATEMENT: >>>
+For each document whose PDF exists, ``check`` shall assert that the PDF
+embeds no fonts when text is outlined, and that every embedded font begins
+with ``theme.font.family`` when ``font.outline`` is ``false``. A PDF that
+has not been built shall be reported and skipped.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: modules, doctor, init
+
+[REQUIREMENT]
+UID: JK-CLI-050
+STATUS: Active
+TITLE: List module types
+STATEMENT: >>>
+``journalkit modules [DIR]`` shall list every registered module type with
+its docstring and parameters, loading the project's ``modules/`` first and
+marking project types with their file name, followed by the options every
+module accepts.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-051
+STATUS: Active
+TITLE: Environment doctor
+STATEMENT: >>>
+``journalkit doctor [DIR]`` shall report whether Inkscape and Ghostscript
+are on ``PATH``; for each font family the project's templates name, whether
+a font file was found and whether it has TrueType outlines; and whether
+``DIR`` is a project. It shall exit ``1`` if anything is missing.
+<<<
+
+[REQUIREMENT]
+UID: JK-CLI-052
+STATUS: Active
+TITLE: init command
+STATEMENT: >>>
+``journalkit init [DIRECTORY]`` shall create a project from the built-in
+scaffold.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-PRJ-020
+
+[[/SECTION]]

@@ -133,3 +133,7 @@ overwritten; they are listed as kept.
 ## `--version`
 
 Prints `journalkit <version>`.
+
+## Requirements
+
+Every command and flag on this page is specified in the [command-line requirements](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/02-cli.sdoc.html) (`JK-CLI-…`).

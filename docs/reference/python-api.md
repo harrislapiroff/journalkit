@@ -195,3 +195,7 @@ dpi=300, debug=False, background=True, log=print) -> list[str]`
 
 `svg_to_pdf(svg_paths, out_pdf)`, `svg_to_png(svg_path, out_png, dpi)`
 :   The Inkscape and Ghostscript wrappers.
+
+## Requirements
+
+The API's stability promise is [JK-PRJ-006](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/01-project.sdoc.html#JK-PRJ-006).

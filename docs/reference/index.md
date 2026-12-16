@@ -12,3 +12,7 @@ authority.
 | [Units and page sizes](units.md) | length syntax and named sizes | `journalkit/units.py`, `journalkit/spec.py` |
 | [Project directory](project.md) | how a source resolves to a project | `journalkit/project.py` |
 | [Python API](python-api.md) | the library, for scripts and modules | `journalkit/` |
+
+What these pages describe is also kept as numbered, testable
+[requirements](https://harrislapiroff.github.io/journalkit/requirements/index.html), each linked to the tests that verify it. A
+reference page and its requirement change together.
