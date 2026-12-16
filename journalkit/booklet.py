@@ -97,6 +97,27 @@ def _wants_proof(path: Path) -> bool:
             and binding.get("style") == "signatures")
 
 
+def output_clash(source: Path, name: str) -> str | None:
+    """Why document ``name`` from ``source`` can't write ``<name>.pdf``, if so.
+
+    A booklet's own load refuses a clash, but a document built alone (or
+    renamed under watch) would otherwise overwrite the booklet's PDF.
+    """
+    source = Path(source).absolute()
+    if source.parent.name != "templates":
+        return None
+    for other in Project(source.parent.parent.resolve()).booklets():
+        other_name = booklet_name(other)
+        if other_name.casefold() == name.casefold():
+            return ("document %s has the same name as the booklet in %s; their PDFs "
+                    "would overwrite each other" % (name, other.name))
+        if (proof_name(other_name).casefold() == name.casefold()
+                and _wants_proof(other)):
+            return ("document %s would overwrite the proof of the booklet in %s"
+                    % (name, other.name))
+    return None
+
+
 def _document_name(path: Path) -> str:
     """A document's name without loading it: its ``document:`` key or stem."""
     try:
@@ -227,19 +248,22 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
                 raise ValueError("%s: document must be a name, not %r" % (label, entry["document"]))
             doc = document(str(entry["document"]), label)
             template = entry.get("template")
-            if template is not None and not isinstance(template, str):
+            if template is not None and (isinstance(template, bool)
+                                         or not isinstance(template, (str, int))):
                 raise ValueError("%s: template must be a name, not %r" % (label, template))
+            if template is not None:
+                template = str(template)
             if template is None:
                 pages = doc.pages
                 if not pages:
                     raise ValueError("%s: document %r has no pages (templates: %s)"
-                                     % (label, doc.name, ", ".join(doc.templates) or "none"))
+                                     % (label, doc.name, ", ".join(map(str, doc.templates)) or "none"))
             elif template in doc.templates:
                 pages = [doc.templates[template]]
             else:
                 raise ValueError("%s: document %r has no template %r (templates: %s)"
                                  % (label, doc.name, template,
-                                    ", ".join(doc.templates) or "none"))
+                                    ", ".join(map(str, doc.templates)) or "none"))
 
         for loop in loops:
             inner = {**scope, **values, **loop}

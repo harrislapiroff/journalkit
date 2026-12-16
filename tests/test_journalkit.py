@@ -1482,6 +1482,24 @@ pages: [daily]
         _raises(lambda: jk_booklet.load(other), "Daily", "daily.yaml")
         other.write_text("booklet: BOOK-Pages\npages: [daily]")
         _raises(lambda: jk_booklet.load(path), "proof", "other.yaml")
+        # A document built alone can't overwrite a booklet's PDF or proof either.
+        from journalkit.cli import build_document
+        other.unlink()
+        root = path.parent.parent
+        for clash in ("Book", "book-pages"):
+            clashing = root / "templates" / "c.yaml"
+            clashing.write_text(SPREAD % {"name": clash, "size": "a6"})
+            _raises(lambda: build_document(clashing, root / "out", log=lambda *a: None),
+                    "book.yaml")
+        clashing.unlink()
+        # A numeric template name is a name like any other.
+        (root / "templates" / "m.yaml").write_text(
+            "document: m\ntemplates: {1: {content: []}}\npages: [{template: 1}]")
+        for entry in ("m/1", "{document: m, template: 1}"):
+            path.write_text("pages: [%s]" % entry)
+            assert len(jk_booklet.load(path).placements) == 1, entry
+        path.write_text("pages: [m/2]")
+        _raises(lambda: jk_booklet.load(path), "templates: 1")
 
 
 def test_booklet_keys_and_errors_help():

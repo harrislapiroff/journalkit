@@ -312,7 +312,8 @@ shall list its entries in order, and ``binding:`` shall say how they are
 laid out (JK-DOC-080). A booklet whose PDF or proof would have the same name
 as a document's, another booklet's or another booklet's proof in the same
 project shall be an error naming both files; names shall be compared
-without regard to case, as many file systems ignore it. Top-level keys beginning with
+without regard to case, as many file systems ignore it; building the
+document alone shall fail with the same error. Top-level keys beginning with
 ``x-`` shall be ignored, so YAML anchors can be defined under them.
 <<<
 RATIONALE: >>>

@@ -87,7 +87,9 @@ is not a positive integer, `each` with lists of different lengths or
 combined with `repeat`, an unknown key, a PDF or proof that would overwrite
 another's (a document's, a booklet's or a proof's), and an invalid `binding`
 are errors naming the booklet and
-the offending value.
+the offending value. Names are compared without case, as macOS and Windows
+file systems ignore it. The same clash, seen from the document's side, fails
+the document's build too, so a document can't overwrite a booklet's PDF.
 
 ## Binding
 

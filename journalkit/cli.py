@@ -80,6 +80,10 @@ def build_document(source: Path, out_dir: Path, project: Project | None = None, 
                    log=print) -> list[str]:
     """Render one document into ``out_dir``. Returns its warnings."""
     document = spec.load(source, project)
+    from .booklet import output_clash
+    clash = output_clash(source, document.name)
+    if clash:
+        raise ValueError(clash)
     renderer = Renderer(document, debug=debug, background="#ffffff" if background else None)
     pages = renderer.render_all()
     if not pages:
