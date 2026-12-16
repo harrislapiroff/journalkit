@@ -124,7 +124,9 @@ git tag v0.3.0 && git push origin v0.3.0
   a booklet only supplies values, and only to pages that declared them.
 - **A booklet never redefines a page.** It places pages exactly as their
   document draws them; only position (and so `${page}`) and declared values
-  change. Side and size mismatches warn rather than fail.
+  change. Side and size mismatches warn rather than fail — except a size
+  mismatch in a booklet bound in signatures, which is an error, since
+  differently sized pages cannot share a sheet.
 - **The registry protects built-ins.** A project module may not redefine
   `box`; two *project* files registering the same name replace one another,
   because two projects are routinely built in one process

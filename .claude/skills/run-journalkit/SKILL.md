@@ -26,7 +26,7 @@ always build booklets as PDF.
 
 ```bash
 brew install --cask inkscape      # SVG -> PDF/PNG, embeds fonts
-brew install ghostscript          # merges per-page PDFs into one document
+brew install ghostscript          # merges pages into one multi-page PDF
 ```
 
 No font needs installing: Montserrat is bundled and text is drawn as
@@ -72,6 +72,8 @@ build    ok
 tests    ok
 check    ok
 pages    ok
+booklet  ok
+proof    ok
 
 SMOKE PASSED
 ```
@@ -80,7 +82,7 @@ SMOKE PASSED
 
 | command | what it does |
 |---|---|
-| `journalkit build [SRC…] [-o DIR] [--pdf] [--png] [--dpi N] [--debug] [--strict]` | render; a directory builds every `templates/*.yaml`, default is `.` |
+| `journalkit build [SRC…] [-o DIR] [--pdf] [--png] [--dpi N] [--debug] [--strict]` | render; a directory builds every `templates/*.yaml` and, always as PDF, every `booklets/*.yaml`; default is `.` |
 | `journalkit watch [SRC…] [--pdf] [--png] [--debug]` | rebuild on every change; runs until interrupted |
 | `journalkit preview [--project DIR] [--modules F] [--debug]` | render ad-hoc module YAML **from stdin** to a PNG |
 | `journalkit check [SRC…]` | assert every placement is on the document's grid, and PDFs embed no substituted fonts |
@@ -104,7 +106,23 @@ custom types.
 | `tools/dev.py reqs [--untested] [--diff REV]` | validate + export `requirements/` with StrictDoc; coverage by tests; with `--diff`, what changed since `REV` |
 | `tools/dev.py geom <svg> [--min-size N]` | rendered ink geometry in mm, via Inkscape |
 | `tools/dev.py ink [svg…] [--grid N]` | sub-grid geometry drawn *inside* modules (informational) |
-| `tools/dev.py pages <pdf>` | page count + MediaBox in mm |
+| `tools/dev.py pages <pdf> [--expect N]` | page count + MediaBox in mm; `--expect` fails on any other count |
+
+### Booklets
+
+`examples/journal/booklets/journal.yaml` collates the three documents into
+`out/journal.pdf`, bound in signatures: 34 pages on 9 double-sided sheets
+(18 PDF pages, 190 × 172 mm, 2 blank pages), plus `out/journal-pages.pdf`,
+the 34 pages in reading order as a proof. Check both by count:
+
+```bash
+.venv/bin/python tools/dev.py pages examples/journal/out/journal.pdf --expect 18
+.venv/bin/python tools/dev.py pages examples/journal/out/journal-pages.pdf --expect 34
+```
+
+A booklet takes 4–6 s (one Inkscape run for all its pages, then
+Ghostscript). Variables (`${page}`, `${weekday}`) are substituted before
+layout; render the proof to PNG with Ghostscript to see them.
 
 ### Look at a page
 
@@ -155,17 +173,21 @@ ctrl-c to stop
 
 [18:17:35] initial build
   daily.yaml         ok      2 file(s)   0.1s
+  monthly.yaml       ok      2 file(s)   0.1s
   weekly.yaml        ok      2 file(s)   0.1s
+  journal.yaml       ok      2 file(s)   6.3s
 
 [18:17:41] daily.yaml
   daily.yaml         ok      2 file(s)   0.1s
       warning: daily: daily-front: box: height 25.000mm is off the 2.000mm grid, snapped to 26.000mm
 ```
 
-It watches the project's `templates/`, `modules/`, `icons/` **and** the
-installed `journalkit/` package (so a library edit in this checkout rebuilds
-too). A template edit rebuilds that template; anything else rebuilds all of
-them. Warnings appear indented under the file that caused them, and a build
+It watches the project's `templates/`, `booklets/`, `modules/`, `icons/`
+**and** the installed `journalkit/` package (so a library edit in this
+checkout rebuilds too). A template edit rebuilds that template and the
+booklets that use it; a booklet edit rebuilds only that booklet; a module,
+icon or library edit rebuilds everything. Booklets always build as PDF, so
+the example's watch always costs a few seconds per template edit. Warnings appear indented under the file that caused them, and a build
 failure (bad YAML, say) is printed without stopping the watcher.
 
 For a one-shot check prefer `build` — `watch` is for a human editing YAML.
@@ -185,15 +207,21 @@ daily / daily-front             2.0mm  11 placements, 0 off-grid
 daily / daily-back              2.0mm   2 placements, 0 off-grid
     note: content rect is off the lattice by x+1.00mm — placements
           checked relative to it, not to the page
+monthly / month                 2.0mm   2 placements, 0 off-grid
+monthly / month-review          2.0mm   1 placements, 0 off-grid
+    note: …
 weekly / week-plan              2.0mm   6 placements, 0 off-grid
 weekly / week-notes             2.0mm   3 placements, 0 off-grid
     note: …
 
-30 placements checked; all on the 2.0mm grid; 2 page(s) on an off-lattice content rect
+33 placements checked; all on the 2.0mm grid; 3 page(s) on an off-lattice content rect
 
 == embedded fonts ==
 daily.pdf                    text outlined, no fonts embedded
+monthly.pdf                  text outlined, no fonts embedded
 weekly.pdf                   text outlined, no fonts embedded
+journal.pdf                  text outlined, no fonts embedded
+journal-pages.pdf            text outlined, no fonts embedded
 
 fonts ok
 ```
@@ -267,8 +295,10 @@ does not break the tests.
   content overflow are warnings, not errors. Pass `--strict` to make them
   fatal.
 
-- **`--png` and `--pdf` shell out to Inkscape per page**, ~1–2s each. SVG-only
-  builds are instant.
+- **`--pdf` shells out to Inkscape once per document or booklet** (all its
+  pages in one run), and `--png` once per page; a few seconds either way.
+  SVG-only builds are instant, but a project with booklets always pays for
+  their PDFs.
 
 - **Project modules register into a process-global registry.** A project
   file may not redefine a built-in name (`box`) — that raises. Two projects
