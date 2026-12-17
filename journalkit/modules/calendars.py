@@ -1,9 +1,12 @@
-"""Calendars: undated grids, numbered by hand.
+"""Calendars: month grids, numbered by hand or dated.
 
-Nothing here knows about real dates. A printed calendar is a template that
-is reused for every month, so ``month_grid`` prints the structure and leaves
-the numbers to the writer: one page serves any month, whatever weekday it
-starts on, and a five-week grid can run straight on from the previous month.
+By default a calendar is a template reused for every month, so
+``month_grid`` prints the structure and leaves the numbers to the writer:
+one page serves any month, whatever weekday it starts on, and a five-week
+grid can run straight on from the previous month. Given ``month:`` — a date
+or ``YYYY-MM``, usually a page variable — it starts the month on the right
+weekday, takes as many weeks as the month spans and prints each date in its
+slot.
 
 Weeks are separated by full-width rules, but days within a week are not —
 only a short divider at the top of each column, where the date slot is — so
@@ -13,12 +16,16 @@ Seven columns are cramped across a portrait page; the module is meant for a
 landscape one (``orientation: landscape``), but does not depend on it.
 """
 
+import calendar
+
+from .. import dates
 from ..geometry import Rect
 from ..units import mm
 from .base import Module, register
 
 DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 NUMBER_STYLES = ("corner", "box", "tick", "none")
+WEEK_STARTS = ("monday", "sunday")
 
 
 @register("month_grid")
@@ -32,18 +39,51 @@ class MonthGrid(Module):
         "number": "date slot in each day: corner (default) | box | tick | none",
         "number_size": "[width, height] of the date slot (default [6, 4])",
         "dots": "dot grid inside the week rows, kept off the rules and date slots",
+        "month": "a date or YYYY-MM: print that month's dates (default: none, undated)",
+        "week_start": "monday (default) | sunday: the first column",
     }
+
+    def month(self):
+        """``(year, month)`` of a dated grid, or ``None`` for a blank one."""
+        value = self.opt("month")
+        if value is None or value == "":
+            return None
+        date = dates.parse(value, "month_grid: month")
+        return date.year, date.month
 
     def draw(self, canvas, rect):
         stroke = dict(stroke=self.stroke, stroke_width=self.stroke_width)
         line = dict(stroke_linecap="square", **stroke)
 
-        weeks = max(int(self.opt("weeks", 5)), 1)
-        headers = self.opt("headers") or DAYS
+        week_start = self.opt("week_start", "monday")
+        if week_start not in WEEK_STARTS:
+            raise ValueError("month_grid: unknown week_start %r (known: %s)"
+                             % (week_start, ", ".join(WEEK_STARTS)))
+        headers = self.opt("headers") or (DAYS if week_start == "monday"
+                                          else DAYS[-1:] + DAYS[:-1])
         if not isinstance(headers, (list, tuple)):
             raise ValueError("month_grid: headers must be a list of day names, got %r"
                              % (headers,))
         columns = len(headers)
+        month = self.month()
+        numbers = {}            # (week, column) → day of the month
+        if month is None:
+            weeks = max(int(self.opt("weeks", 5)), 1)
+        else:
+            if columns != 7:
+                raise ValueError("month_grid: a dated month needs seven headers, got %d"
+                                 % columns)
+            first = calendar.Calendar(0 if week_start == "monday" else 6)
+            rows = first.monthdayscalendar(*month)
+            numbers = {(w, c): day for w, row in enumerate(rows)
+                       for c, day in enumerate(row) if day}
+            weeks = self.opt("weeks")
+            if weeks is None:
+                weeks = len(rows)
+            elif int(weeks) < len(rows):
+                raise ValueError("month_grid: %04d-%02d spans %d weeks, but weeks is %s"
+                                 % (month[0], month[1], len(rows), weeks))
+            weeks = int(weeks)
         header_h = self.length("header_height")
         if header_h is None:
             header_h = 2 * self.ctx.grid
@@ -96,6 +136,20 @@ class MonthGrid(Module):
                 if style == "box":
                     canvas.line(slot.x, y, slot.x, slot.bottom, **line)
 
+        # Each date is set right in its slot, its cap height centred on it.
+        if numbers:
+            size = self.theme.mm("label.size")
+            pad = min(0.8, num_w / 4)
+            cap = self.cap_height("label")
+            widest = max(self.text_width(str(day), size) for day in numbers.values())
+            if widest + 2 * pad > num_w + 1e-6:
+                self.ctx.warn("month_grid: dates are wider than their %.1fmm slots; "
+                              "widen number_size" % num_w)
+            for (week, col), day in numbers.items():
+                slot = slots[week * columns + col]
+                self.text(canvas, slot.right - pad, slot.y + (slot.h + cap) / 2, day,
+                          style="label", text_anchor="end")
+
         if self.spec.get("dots"):
             # One band per week, held clear of every rule and the frame, with
             # that week's date slots knocked out. Row heights are whatever the
@@ -106,7 +160,9 @@ class MonthGrid(Module):
             for week in range(weeks):
                 band = Rect(frame.x, frame.y + week * row_h, frame.w, row_h).inset(clear)
                 week_slots = slots[week * columns:(week + 1) * columns]
-                if style == "none":
+                if numbers:     # a printed date needs its whole slot clear
+                    exclude = [s.inset(-clear) for s in week_slots]
+                elif style == "none":
                     exclude = []
                 elif style == "tick":   # only the divider is drawn; clear just it
                     exclude = [Rect(s.right - clear, s.y, 2 * clear, s.h + clear)

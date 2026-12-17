@@ -4,8 +4,9 @@ A booklet lives in a project's ``booklets/`` directory and only lists pages;
 it defines none of its own. Each entry refers to a document by its
 ``document:`` name — ``daily`` for every page of it, ``daily/front`` for the
 page its ``front`` template makes — or groups entries in a ``sequence``.
-Any entry can be repeated (``repeat: N``, optionally ``as: name``) or
-stepped over a list of values (``each: {name: [...]}``), and can supply
+Any entry can be repeated (``repeat: N``, optionally ``as: name``),
+stepped over a list of values (``each: {name: [...]}``) or over dates
+(``dates: {start: 2027-01-04, step: day}`` with ``as: name``), and can supply
 values for the variables its pages declare (``vars:``)::
 
     booklet: journal
@@ -33,7 +34,7 @@ from .project import Project
 from .render import Renderer
 from .variables import declared, iterations
 
-ENTRY_KEYS = ("document", "template", "sequence", "repeat", "as", "each", "vars")
+ENTRY_KEYS = ("document", "template", "sequence", "repeat", "as", "each", "dates", "vars")
 BOOKLET_KEYS = ("booklet", "pages", "vars", "binding")
 
 
@@ -236,7 +237,7 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
             raise ValueError("%s: template goes with document, not sequence" % label)
 
         values = declared(entry.get("vars"), label + ": vars")
-        loops = iterations(entry, label)
+        loops = iterations(entry, label, {**scope, **values})
         set_names.update(values, loops[0])
 
         if "sequence" in entry:

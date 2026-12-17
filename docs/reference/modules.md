@@ -175,12 +175,29 @@ side.
 | `number` | `corner` | date slot: `corner` (an L closing the corner), `box`, `tick` (just the divider), `none` |
 | `number_size` | `[6, 4]` | slot width and height, as lengths; never more than one day's cell |
 | `dots` | | dot grid in each week, kept off the rules and the date slots |
+| `month` | | a date or `YYYY-MM`: print that month's dates; empty or absent for a blank grid |
+| `week_start` | `monday` | `monday` or `sunday`, the first column; `sunday` makes the default headers `SUN` … `SAT` |
 
 ```yaml
 - type: month_grid
   height: fill
   weeks: 6
-  headers: [SUN, MON, TUE, WED, THU, FRI, SAT]
+  week_start: sunday
+```
+
+**A dated month.** Given `month` — usually a [page variable](booklets.md#dates),
+`month: ${month}` — the grid starts the month on its weekday and prints each
+date right-aligned in its slot, whatever the `number` style; dots keep clear
+of every slot that holds a date. `weeks` then defaults to the weeks the month
+spans (four to six); a smaller `weeks` is an error, a larger one adds blank
+weeks. A dated grid needs seven `headers`.
+
+```yaml
+vars: {month: ""}                  # blank when built alone; a booklet supplies it
+templates:
+  month:
+    content:
+      - {type: month_grid, height: fill, month: "${month}"}
 ```
 
 ## `lines`

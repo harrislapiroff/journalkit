@@ -279,12 +279,12 @@ def load(path: str | Path, project: Project | None = None) -> Document:
             template = templates[template_name] or {}
         merged = {k: v for k, v in template.items() if k != "vars"}
         merged.update({k: v for k, v in entry.items()
-                       if k not in ("repeat", "template", "vars", "as", "each")})
+                       if k not in ("repeat", "template", "vars", "as", "each", "dates")})
 
         label = "%s: page %s" % (where, merged.get("name") or template_name or "page")
         values = template_vars(template_name) if template_name else dict(document_vars)
         entry_vars = declared(entry.get("vars"), label + ": vars")
-        loops = iterations(entry, label)
+        loops = iterations(entry, label, {**values, **entry_vars})
         for name in set(entry_vars) | set(loops[0]):
             if name not in values:
                 raise ValueError("%s sets undeclared variable %r (declared: %s)"

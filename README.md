@@ -151,6 +151,16 @@ templates:
       - {type: box, height: 5, label: "${weekday}"}
 ```
 
+A variable can hold a date, formatted with `%` directives (English names)
+and offset by days, weeks or months; `dates:` steps through them:
+
+```yaml
+# templates/daily.yaml: vars: {date: 2027-01-04}, label: "${date:%^a %-d %b}"
+  - {document: daily, as: date, dates: {start: 2027-02, for: 1 month}}
+```
+
+`month_grid` given `month: ${month}` prints that month's dates.
+
 `binding: {style: signatures, sheets_per_signature: 4}` imposes the pages
 on double-sided sheets twice the page width, ready to fold into signatures
 and sew; the default, `sequential`, is the pages in order.
@@ -476,6 +486,7 @@ journalkit/         the library — what `pipx install journalkit` ships
   booklet.py        booklets: documents' pages collated in order
   imposition.py     binding booklets in folded signatures
   variables.py      ${name} in page text
+  dates.py          dates as variable values: stepping and % formatting
   layout.py         stack and row solving
   theme.py          defaults + deep merge
   icons.py          icon loading and placement

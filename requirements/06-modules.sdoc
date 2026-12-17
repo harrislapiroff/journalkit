@@ -149,6 +149,30 @@ RELATIONS:
   VALUE: JK-MOD-017
 
 [REQUIREMENT]
+UID: JK-MOD-024
+STATUS: Active
+TITLE: Dated month_grid
+STATEMENT: >>>
+Given ``month`` — a date (JK-DOC-090), whose month is used, or ``YYYY-MM`` —
+``month_grid`` shall start that month on its weekday, print each day's date
+in its slot, right-aligned, whatever the ``number`` style, and keep dots off
+every slot. ``weeks`` shall default to the number of weeks the month spans,
+and a smaller ``weeks`` shall be an error. ``week_start: sunday`` shall put
+Sunday in the first column and default ``headers`` to ``SUN`` … ``SAT``;
+``monday`` is the default. A dated grid shall need seven ``headers``; an
+unknown ``week_start`` shall be an error, and dates wider than their slot a
+warning. Without ``month`` (or with an empty one) the grid shall be blank,
+as JK-MOD-017 describes.
+<<<
+RATIONALE: >>>
+The same template serves a dated planner and an undated one: a page
+variable fills ``month`` in, and its empty default leaves the grid blank.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-MOD-017
+
+[REQUIREMENT]
 UID: JK-MOD-019
 STATUS: Active
 TITLE: lines

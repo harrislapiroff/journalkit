@@ -57,6 +57,7 @@ pages:
   - {template: daily, side: left, name: x} # …with any template key overridden
   - {template: daily, repeat: 7, as: day}  # …counting: ${day} is 1 … 7
   - {template: daily, each: {weekday: [MON, TUE]}}  # …once per value
+  - {template: daily, as: date, dates: {start: 2027-02, for: 1 month}}  # …once per date
   - {template: daily, vars: {weekday: SUN}}         # …with a declared variable set
 ```
 
@@ -102,7 +103,8 @@ template name or a mapping with `template` plus any template key to
 override; `repeat: N` (a positive integer: `0`, `"2"` and `true` are errors)
 expands it to `N` pages named `<name>-01` … `<name>-NN`
 (`as: <name>` also sets that variable to `1` … `N`), and
-`each: {<name>: [values…]}` to one page per value, named the same way. A
+`each: {<name>: [values…]}` to one page per value, and `dates:` with `as:`
+to one page per [date](booklets.md#stepping-through-dates), named the same way. A
 page entry's `vars:` sets declared variables for the pages it produces.
 Without `pages`, every template renders once in declaration order. Every
 template is checked, used or not, so a broken one fails the build.
