@@ -35,7 +35,7 @@ figure.pair figcaption {
 .md-typeset img.diagram {
   display: block;
   margin: 1.5rem auto;
-  max-width: 100%;
+  width: min(100%, 760px);
   height: auto;
   border: 1px solid var(--md-default-fg-color--lightest);
   border-radius: 8px;

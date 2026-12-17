@@ -148,7 +148,7 @@ wrote /…/my-journal/out/journal-pages.pdf (34 page(s))
 Each page of `journal.pdf` is one side of a sheet twice the page width,
 with a page either side of the fold. A sheet carries four pages:
 
-![A single page; a sheet's front carrying pages 4 and 1 either side of the fold, its back pages 2 and 3; and the sheet folded, reading 1 to 4.](../assets/diagrams/sheet.svg){ .diagram }
+![A sheet lying flat with pages 4 and 1 either side of the fold; the same sheet folded in half with 2 and 3 facing inside; and closed into a booklet with page 1 as its cover.](../assets/diagrams/sheet.svg){ .diagram }
 
 1. Print it double-sided on paper at least that size, choosing "flip on
    short edge". If your printer can only flip on the long edge, set
@@ -163,12 +163,12 @@ Within a signature the pages are spread over the sheets so that, once they
 are nested, they read in order: the outermost sheet carries the first two
 pages and the last two.
 
-![Three sheets of a 12-page signature, front and back, and the same sheets folded and nested, reading 1 to 12 from the outside in.](../assets/diagrams/signature.svg){ .diagram }
+![Three printed sheets of a 12-page signature stacked fronts up (12 | 1, 10 | 3, 8 | 5); beside them the same sheets folded and dropped one inside the next, with spreads 2 | 11, 4 | 9 and 6 | 7 inside.](../assets/diagrams/signature.svg){ .diagram }
 
 The example journal's 34 pages, at four sheets a signature, come out as nine
 sheets in three signatures, the last padded with two blank pages:
 
-![Nine printed sheets grouped into signatures of four, four and one; below, the three signatures folded, stacked in order and sewn through their folds with one thread.](../assets/diagrams/assembly.svg){ .diagram }
+![The nine printed sheets of the example journal in piles of four, four and one; beside them the three signatures folded, stacked into a book block and sewn with one thread running through their folds.](../assets/diagrams/assembly.svg){ .diagram }
 
 Pages are counted in reading order, so `${page}` is unchanged; the last
 signature is padded with blank pages to fill its sheets. Every page must be
