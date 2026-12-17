@@ -6,7 +6,7 @@ Rebuilds on every save until you interrupt it:
 
 ```sh
 journalkit watch --png          # SVG + PNG, the useful combination while editing
-journalkit watch --pdf          # the real document, slower (Inkscape per page)
+journalkit watch --pdf          # the real document, slower (Inkscape)
 ```
 
 ```
@@ -22,9 +22,11 @@ ctrl-c to stop
       warning: daily: front: box: height 25.000mm is off the 2.500mm grid, snapped to 25.000mm
 ```
 
-It watches the project's `templates/`, `modules/` and `icons/`. Editing a
-template rebuilds that template; editing a module or an icon rebuilds every
-template, because either can change every page. Warnings appear indented
+It watches the project's `templates/`, `booklets/`, `modules/` and
+`icons/`. Editing a template rebuilds that template and any
+[booklet](booklets.md) that uses it; editing a booklet rebuilds only that
+booklet; editing a module or an icon rebuilds everything, because either
+can change every page. Warnings appear indented
 under the file that caused them, and a broken template prints its error
 without stopping the watcher — fix the YAML and it rebuilds.
 

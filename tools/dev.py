@@ -182,6 +182,10 @@ def cmd_pages(args) -> int:
     print("%s: %d page(s)" % (pdf.name, count))
     for w, h in sorted(boxes):
         print("  MediaBox %.2f x %.2f mm" % (w, h))
+    expected = getattr(args, "expect", None)
+    if expected is not None and count != expected:
+        print("  FAIL expected %d page(s)" % expected)
+        return 1
     return 0 if boxes else 1
 
 
@@ -324,6 +328,29 @@ def cmd_smoke(args) -> int:
     steps.append(("check", _step("check (grid + fonts)", _journalkit("check", str(EXAMPLE)))))
     print("\n=== pdf geometry ===")
     steps.append(("pages", cmd_pages(argparse.Namespace(pdf=str(OUT / "daily.pdf")))))
+    sys.path.insert(0, str(ROOT))
+    from journalkit import booklet
+
+    try:
+        journal = booklet.load(EXAMPLE / "booklets" / "journal.yaml")
+    except (ValueError, FileNotFoundError) as exc:
+        print("booklet: %s" % exc)
+        steps.append(("booklet", 1))
+    else:
+        from journalkit import imposition
+
+        count = len(journal.placements)
+        if journal.binding.style == "signatures":
+            sides = 2 * len(imposition.sheets(count, journal.binding.sheets_per_signature))
+            steps.append(("booklet", cmd_pages(argparse.Namespace(
+                pdf=str(OUT / ("%s.pdf" % journal.name)), expect=sides))))
+            if journal.binding.proof:
+                steps.append(("proof", cmd_pages(argparse.Namespace(
+                    pdf=str(OUT / ("%s.pdf" % booklet.proof_name(journal.name))),
+                    expect=count))))
+        else:
+            steps.append(("booklet", cmd_pages(argparse.Namespace(
+                pdf=str(OUT / ("%s.pdf" % journal.name)), expect=count))))
 
     print("\n" + "=" * 46)
     for name, code in steps:
@@ -361,6 +388,7 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("pages", help="page count + MediaBox in mm")
     p.add_argument("pdf")
+    p.add_argument("--expect", type=int, metavar="N", help="fail unless the PDF has N pages")
     p.set_defaults(func=cmd_pages)
 
     args = parser.parse_args(argv)

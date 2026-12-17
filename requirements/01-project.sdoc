@@ -26,11 +26,13 @@ STATUS: Active
 TITLE: Minimal runtime dependencies
 STATEMENT: >>>
 JournalKit shall require only Python 3.10 or later and PyYAML to build SVG
-output. Inkscape and Ghostscript shall be needed only for PDF and PNG export.
+output. Inkscape and Ghostscript shall be needed only for PDF and PNG export
+and for building a project's booklets.
 <<<
 RATIONALE: >>>
 SVG output should work on any machine with Python; the heavier tools are an
-opt-in for print and preview.
+opt-in for print and preview. A booklet exists only as a PDF, so a project
+that defines one has opted in.
 <<<
 
 [REQUIREMENT]
@@ -85,8 +87,8 @@ STATUS: Active
 TITLE: Project layout
 STATEMENT: >>>
 A project shall be a directory containing ``templates/`` and, optionally,
-``modules/``, ``icons/`` and ``out/``. Only ``templates/`` shall be
-required.
+``booklets/``, ``modules/``, ``icons/`` and ``out/``. Only ``templates/``
+shall be required.
 <<<
 
 [REQUIREMENT]
@@ -96,8 +98,8 @@ TITLE: Source resolution
 STATEMENT: >>>
 Every command that takes sources shall resolve each to a project: no source
 means the working directory; a directory is that project; a YAML file inside
-a ``templates/`` directory belongs to the directory containing
-``templates/``; any other YAML file belongs to the directory it is in.
+a ``templates/`` or ``booklets/`` directory belongs to the directory that
+contains that ``templates/`` or ``booklets/`` directory; any other YAML file belongs to the directory it is in.
 <<<
 
 [REQUIREMENT]
@@ -107,7 +109,8 @@ TITLE: Project override
 STATEMENT: >>>
 ``--project DIR`` on ``build``, ``watch``, ``check`` and ``preview`` shall
 override source resolution and use ``DIR``'s ``modules/``, ``icons/`` and
-``out/``.
+``out/``. A booklet's references shall still resolve against the documents
+of the project its file is in.
 <<<
 
 [REQUIREMENT]
@@ -118,6 +121,17 @@ STATEMENT: >>>
 A directory source shall build every ``templates/*.yaml`` and
 ``templates/*.yml`` file, sorted by name and skipping dot-files; a file
 source shall build only that file.
+<<<
+
+[REQUIREMENT]
+UID: JK-PRJ-019
+STATUS: Active
+TITLE: Booklet discovery
+STATEMENT: >>>
+A directory source shall find every ``booklets/*.yaml`` and
+``booklets/*.yml`` file, sorted by name and skipping dot-files. A booklet
+shall resolve its page references against the documents in the same
+project's ``templates/``.
 <<<
 
 [REQUIREMENT]
@@ -159,7 +173,9 @@ STATEMENT: >>>
 Output shall be written to the project's ``out/`` (created on demand) or to
 the directory given by ``-o``. Files shall be named
 ``<document>-<nn>-<page>.svg`` and ``.png`` with ``nn`` the 1-based page
-index zero-padded to two digits, and ``<document>.pdf`` for the PDF.
+index zero-padded to two digits, ``<document>.pdf`` for a document's PDF,
+``<booklet>.pdf`` for a booklet's PDF and ``<booklet>-pages.pdf`` for its
+reading-order proof.
 <<<
 
 [REQUIREMENT]

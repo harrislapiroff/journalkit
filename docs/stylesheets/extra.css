@@ -29,3 +29,14 @@ figure.pair figcaption {
   background: #fff;
   border-radius: 2px;
 }
+
+/* Explanatory diagrams (tools/diagrams.py) carry their own white card, so
+   they read the same in the dark scheme. */
+.md-typeset img.diagram {
+  display: block;
+  margin: 1.5rem auto;
+  width: min(100%, 760px);
+  height: auto;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 8px;
+}

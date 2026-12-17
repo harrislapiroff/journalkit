@@ -72,7 +72,7 @@ STATUS: Active
 TITLE: Build SVG
 STATEMENT: >>>
 ``journalkit build [SOURCE ...]`` shall render every page of every
-document found to one SVG file per page and print one line per file
+document found (not booklets) to one SVG file per page and print one line per file
 written to stdout.
 <<<
 
@@ -118,9 +118,31 @@ UID: JK-CLI-015
 STATUS: Active
 TITLE: Failure isolation
 STATEMENT: >>>
-A document that fails to build shall be reported and the remaining
-documents shall still be built; the exit code shall then be ``1``.
+A document or booklet that fails to build shall be reported and the
+remaining ones shall still be built; the exit code shall then be ``1``.
 <<<
+
+[REQUIREMENT]
+UID: JK-CLI-016
+STATUS: Active
+TITLE: Build booklets
+STATEMENT: >>>
+``build`` shall write one ``<booklet>.pdf`` for every booklet found, bound
+as the booklet says (JK-DOC-080), and its proof when asked for (JK-DOC-088),
+after the documents, whether or not ``--pdf`` is given, honouring
+``--debug`` and ``--no-background``. A booklet shall write no SVG or PNG
+files of its own. If Inkscape is missing, or Ghostscript is missing and the
+booklet's PDF has more than one page, each booklet shall fail with an error
+naming the missing tool and pointing to ``journalkit doctor``; documents shall still build (JK-CLI-015).
+<<<
+RATIONALE: >>>
+``build`` builds what the project contains; a booklet left out silently
+would look stale or missing. A booklet's only output is a PDF, so the
+tools are needed exactly when a project defines one (JK-PRJ-002).
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-060
 
 [[/SECTION]]
 
@@ -142,9 +164,10 @@ UID: JK-CLI-021
 STATUS: Active
 TITLE: What is watched
 STATEMENT: >>>
-``watch`` shall watch each project's ``templates/``, ``modules/`` and
-``icons/`` and the installed ``journalkit`` package, and pick up files that
-appear while watching.
+``watch`` shall watch each project's ``templates/``, ``booklets/``,
+``modules/`` and ``icons/`` and the installed ``journalkit`` package. For a
+directory source it shall pick up templates and booklets that appear while
+watching; a file source shall stay that one file.
 <<<
 
 [REQUIREMENT]
@@ -152,8 +175,14 @@ UID: JK-CLI-022
 STATUS: Active
 TITLE: Minimal rebuild
 STATEMENT: >>>
-A changed template shall rebuild only that template; any other change shall
-rebuild all of them. Warnings shall be printed under the file that produced
+A changed template shall rebuild only that template and the booklets that
+refer to it; a changed booklet shall rebuild only that booklet; a changed
+template or booklet that is not being built (a sibling of a file source)
+shall rebuild only the booklets that refer to its document; a deleted
+template, or one whose document was renamed, shall rebuild every booklet
+that refers to a document no template now defines, or every booklet if its
+old name cannot be known; any other change (a module, an icon, the library) shall rebuild
+all of them. Warnings shall be printed under the file that produced
 them.
 <<<
 
@@ -169,7 +198,7 @@ TITLE: Preview from stdin
 STATEMENT: >>>
 ``journalkit preview`` shall read a ``content:`` list of modules from
 standard input, render it into a throwaway 105 × 170 mm recto with a 2.5 mm
-module grid, 5 mm dots and the default theme, and write
+module grid, 5 mm dots, the default theme and only the built-in variables, and write
 ``<project>/out/preview/preview-01-preview.svg`` and ``.png`` (``--dpi``
 default 150).
 <<<
@@ -195,7 +224,9 @@ TITLE: Grid check
 STATEMENT: >>>
 ``journalkit check`` shall verify, by driving the layout engine, that every
 module placement on every page, recursively through containers, lies on the
-document's module grid, and exit ``1`` if any does not.
+document's module grid, and exit ``1`` if any does not. Booklets add no
+pages of their own; a booklet given as a source shall be checked through
+the documents it draws from, as each builds on its own.
 <<<
 RATIONALE: >>>
 Module placement on the grid is the invariant the whole layout rests on;
@@ -224,9 +255,13 @@ UID: JK-CLI-042
 STATUS: Active
 TITLE: Font check
 STATEMENT: >>>
-For each document whose PDF exists, ``check`` shall assert that the PDF
+For each document and booklet whose PDF exists, and each booklet proof,
+``check`` shall assert that the PDF
 embeds no fonts when text is outlined, and that every embedded font begins
-with ``theme.font.family`` when ``font.outline`` is ``false``. A PDF that
+with ``theme.font.family`` when ``font.outline`` is ``false``. A booklet that cannot be loaded shall fail
+the check. A booklet's
+PDF shall embed no fonts if every document it draws from outlines its text,
+and otherwise only fonts beginning with one of those documents' families. A PDF that
 has not been built shall be reported and skipped.
 <<<
 

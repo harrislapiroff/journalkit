@@ -793,6 +793,762 @@ def test_month_grid_warns_when_a_day_name_overflows():
     assert any("WEDNESDAY" in w for w in ctx.warnings)
 
 
+# -------------------------------------------------------------------------- variables
+def _document(text: str, tmp: Path, name="doc.yaml") -> Path:
+    path = tmp / name
+    path.write_text(text)
+    return path
+
+
+def _raises(function, *needles):
+    try:
+        function()
+    except ValueError as exc:
+        message = str(exc)
+        for needle in needles:
+            assert needle in message, "%r not in %r" % (needle, message)
+        return message
+    raise AssertionError("no error raised")
+
+
+VAR_DOC = """
+document: vardoc
+page: {size: a6, margins: {all: 10}}
+vars: {title: DOC, extra: x}
+decorations:
+  - {type: text, text: "${page}/${pages}", at: {x: 0, y: 0, width: 20, height: 5}}
+templates:
+  front:
+    side: right
+    vars: {title: TEMPLATE}
+    content:
+      - {type: text, text: "${title} ${document}[${booklet}] ${page:02d} $${literal}"}
+pages:
+  - front
+  - {template: front, vars: {title: ENTRY}}
+"""
+
+
+def test_variable_substitution():
+    """@relation(JK-DOC-070, scope=function)"""
+    from journalkit.variables import references, substitute
+
+    values = {"page": 3, "name": "MON"}
+    assert substitute("p. ${page}", values) == "p. 3"
+    assert substitute("${page:03d}", values) == "003"
+    assert substitute("$${page}", values) == "${page}", "$${ escapes a reference"
+    assert substitute("${page}", values) == 3, "a whole reference keeps its type"
+    assert substitute({"a": ["${name}", {"b": "x ${name}"}]}, values) == \
+        {"a": ["MON", {"b": "x MON"}]}, "every string, at any depth"
+    assert substitute("$theme.ink", values) == "$theme.ink"
+    assert references(["${a} ${b:>3}", {"c": "$${d}"}]) == {"a", "b"}
+    _raises(lambda: substitute("${page", values), "unclosed")
+    _raises(lambda: substitute("${name:d}", values), "name")
+    _raises(lambda: substitute("${missing}", values), "missing")
+
+
+def test_builtin_variables_and_declared_defaults():
+    """@relation(JK-DOC-071, JK-DOC-072, scope=function)"""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        document = spec.load(_document(VAR_DOC, Path(tmp)))
+        assert document.pages[0].vars == {"title": "TEMPLATE", "extra": "x"}
+        assert document.pages[1].vars["title"] == "ENTRY", "a pages entry overrides both"
+        renderer = Renderer(document)
+        variables = renderer.variables(document.pages[1])
+        assert (variables["page"], variables["pages"]) == (2, 2)
+        assert (variables["document"], variables["booklet"]) == ("vardoc", "")
+        resolved = renderer.resolve(document.pages[1], variables)
+        assert resolved.content[0]["text"] == "ENTRY vardoc[] 02 ${literal}"
+        svgs = [svg for _, svg in renderer.render_all()]
+        assert all("<path" in svg for svg in svgs)
+
+        for bad in ("vars: {page: 1}", "templates: {t: {vars: {booklet: x}}}"):
+            path = _document("page: {size: a6}\ntemplates: {x: {}}\n" + bad, Path(tmp), "bad.yaml")
+            _raises(lambda: spec.load(path), "built-in")
+
+
+def test_undeclared_variables_are_errors():
+    """@relation(JK-DOC-073, scope=function)"""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        used = _document("""
+templates:
+  t: {content: [{type: text, text: "${weekday}"}]}
+""", tmp, "used.yaml")
+        _raises(lambda: spec.load(used), "weekday", "used.yaml", "page t")
+        typo = _document("""
+templates:
+  t: {vars: {weekday: ""}, content: [{type: text, text: "${weekday}"}]}
+pages: [{template: t, vars: {wekday: MON}}]
+""", tmp, "typo.yaml")
+        _raises(lambda: spec.load(typo), "wekday")
+
+
+def test_loop_and_value_variables_in_a_document():
+    """@relation(JK-DOC-075, JK-DOC-076, scope=function)"""
+    import tempfile
+
+    head = """
+templates:
+  t: {vars: {n: 0, day: "", short: ""}, content: [{type: text, text: "${n}${day}"}]}
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        document = spec.load(_document(head + "pages: [{template: t, repeat: 3, as: n}]", tmp))
+        assert [p.vars["n"] for p in document.pages] == [1, 2, 3]
+        assert [p.name for p in document.pages] == ["t-01", "t-02", "t-03"]
+        document = spec.load(_document(
+            head + "pages: [{template: t, each: {day: [MON, TUE], short: [M, T]}}]", tmp))
+        assert [(p.vars["day"], p.vars["short"]) for p in document.pages] == [("MON", "M"), ("TUE", "T")]
+        assert [p.name for p in document.pages] == ["t-01", "t-02"]
+        for bad, needle in (("{template: t, each: {day: [A, B], short: [C]}}", "length"),
+                            ("{template: t, each: {day: [A]}, repeat: 2}", "not both"),
+                            ("{template: t, repeat: 0}", "positive"),
+                            ("{template: t, repeat: 2, as: other}", "other")):
+            path = _document(head + "pages: [%s]" % bad, tmp, "bad.yaml")
+            _raises(lambda: spec.load(path), needle)
+
+
+# -------------------------------------------------------------------------- booklets
+SPREAD = """
+document: %(name)s
+page: {size: %(size)s, margins: {all: 10}}
+vars: {day: "", week: 0}
+templates:
+  front: {side: right, content: [{type: text, text: "%(name)s ${day} ${week} ${page}"}]}
+  back: {side: left, content: [{type: box, height: fill}]}
+pages: [front, back]
+"""
+
+
+def _booklet_project(tmp: Path, booklet: str, **documents) -> Path:
+    """A project with spreads named in ``documents`` (name → page size)."""
+    root = tmp / "project"
+    (root / "templates").mkdir(parents=True)
+    (root / "booklets").mkdir()
+    for name, size in (documents or {"daily": "a6"}).items():
+        (root / "templates" / ("%s.yaml" % name)).write_text(SPREAD % {"name": name, "size": size})
+    path = root / "booklets" / "book.yaml"
+    path.write_text(booklet)
+    return path
+
+
+def _labels(booklet):
+    return [p.label for p in booklet.placements]
+
+
+def test_booklet_collates_document_pages():
+    """@relation(JK-DOC-060, JK-DOC-061, JK-PRJ-019, JK-PRJ-011, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+    from journalkit.project import sources_to_booklets, sources_to_documents
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), """
+pages:
+  - daily
+  - daily/front
+  - {document: daily, template: back}
+  - {document: daily}
+""")
+        book = jk_booklet.load(path)
+        assert book.name == "book", "the name defaults to the stem"
+        assert _labels(book) == ["daily/front", "daily/back", "daily/front",
+                                 "daily/back", "daily/front", "daily/back"]
+        assert not book.warnings, book.warnings
+        root = path.parent.parent
+        assert Project.locate(path).root == root, "a file in booklets/ climbs out of it"
+        assert sources_to_booklets([str(root)]) == [(Project(root), path)]
+        assert sources_to_documents([str(path)]) == [], "a booklet is not a document"
+
+        path.write_text("booklet: daily\npages: [daily]")
+        _raises(lambda: jk_booklet.load(path), "daily.yaml", "book.yaml")
+
+
+def test_booklet_pages_are_drawn_as_their_document_draws_them():
+    """@relation(JK-DOC-062, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily]")
+        book = jk_booklet.load(path)
+        document = spec.load(path.parent.parent / "templates" / "daily.yaml")
+        own = [svg for _, svg in Renderer(document).render_all()]
+        collated = [svg for _, svg in jk_booklet.render(book)]
+        untitled = [re.sub(r"<title>.*?</title>", "", s) for s in own + collated]
+        assert untitled[:2] == untitled[2:], "same page, same drawing"
+
+
+def test_booklet_reference_errors():
+    """@relation(JK-DOC-063, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [weekly]")
+        _raises(lambda: jk_booklet.load(path), "book", "weekly", "known: daily")
+        path.write_text("pages: [daily/middle]")
+        _raises(lambda: jk_booklet.load(path), "middle", "templates: front, back")
+
+
+def test_booklet_repeats_pages_and_sequences():
+    """@relation(JK-DOC-064, JK-DOC-065, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), """
+pages:
+  - {document: daily, repeat: 2}
+  - sequence:
+      - daily/front
+      - sequence: [daily/back, daily/front]
+        repeat: 2
+      - daily/back
+    repeat: 2
+""")
+        labels = [label.split("/")[1] for label in _labels(jk_booklet.load(path))]
+        assert labels == ["front", "back"] * 2 + (["front"] + ["back", "front"] * 2 + ["back"]) * 2
+        for bad in ("{document: daily, repeat: -1}", "{document: daily, repeat: two}"):
+            path.write_text("pages: [%s]" % bad)
+            _raises(lambda: jk_booklet.load(path), "repeat")
+
+
+def test_booklet_warns_about_sides_and_sizes():
+    """@relation(JK-DOC-066, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily/back, daily/front, wide]",
+                                daily="a6", wide="a5")
+        book = jk_booklet.load(path)
+        assert len(book.placements) == 4, "pages that warn are still placed"
+        joined = "\n".join(book.warnings)
+        assert "page 1 (daily/back)" in joined and "page 2 (daily/front)" in joined
+        assert "page 3 (wide/front) is 148 × 210 mm" in joined
+        assert "page 4 (wide/back) is 148" in joined
+
+
+def test_booklet_supplies_values():
+    """@relation(JK-DOC-074, JK-DOC-075, JK-DOC-076, JK-DOC-071, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), """
+vars: {day: OUTER, week: 9, colour: red}
+pages:
+  - daily
+  - sequence:
+      - {document: daily, template: front, each: {day: [MON, TUE]}}
+    repeat: 2
+    as: week
+""")
+        book = jk_booklet.load(path)
+        values = [(p.values.get("day"), p.values.get("week")) for p in book.placements]
+        assert values == [("OUTER", 9), ("OUTER", 9), ("MON", 1), ("TUE", 1), ("MON", 2), ("TUE", 2)]
+        assert all("colour" not in p.values for p in book.placements), "only declared names"
+        assert any("'colour'" in w for w in book.warnings), "a value no page declares warns"
+
+        svgs = dict(jk_booklet.render(book))
+        assert book.name == "book" and len(svgs) == 6
+        renderer = Renderer(book.placements[4].document)
+        variables = renderer.variables(book.placements[4].page, 5, 6, book.name,
+                                       book.placements[4].values)
+        assert variables["page"] == 5 and variables["pages"] == 6 and variables["booklet"] == "book"
+        text = renderer.resolve(book.placements[4].page, variables).content[0]["text"]
+        assert text == "daily MON 2 5"
+
+        path.write_text("vars: {page: 3}\npages: [daily]")
+        _raises(lambda: jk_booklet.load(path), "built-in")
+
+        # A booklet value outranks the document's own pages entry.
+        daily = path.parent.parent / "templates" / "daily.yaml"
+        daily.write_text(daily.read_text().replace(
+            "pages: [front, back]", "pages: [{template: front, vars: {day: DOC}}, back]"))
+        path.write_text("pages: [daily, {document: daily, vars: {day: BOOK}}]")
+        days = [p.values.get("day", p.page.vars["day"]) for p in jk_booklet.load(path).placements]
+        assert days == ["DOC", "", "BOOK", "BOOK"]
+
+
+def test_build_writes_booklets():
+    """@relation(JK-CLI-016, JK-PRJ-017, JK-CLI-015, scope=function)"""
+    import shutil
+    import tempfile
+    from journalkit import cli
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily, daily]")
+        root = path.parent.parent
+        real = cli._tool
+        try:
+            cli._tool = lambda name: None
+            assert cli.main(["build", str(root)]) == 1, "a missing tool fails the booklet"
+            assert (root / "out" / "daily-01-front.svg").exists(), "documents still build"
+        finally:
+            cli._tool = real
+        if not (shutil.which("inkscape") and shutil.which("gs")):
+            print("     (skipped the PDF half: inkscape and gs are not installed)")
+            return
+        assert cli.main(["build", str(root)]) == 0, "booklets build without --pdf"
+        pdf = root / "out" / "book.pdf"
+        assert pdf.exists() and not (root / "out" / "daily.pdf").exists()
+        assert len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes())) == 4
+        assert not list((root / "out").glob("book*.svg")), "no SVG of its own"
+        pdf.unlink()
+        assert cli.main(["build", str(path)]) == 0, "a booklet file on its own"
+        assert pdf.exists()
+
+
+def test_watch_rebuilds_booklets_that_use_a_template():
+    """@relation(JK-CLI-021, JK-CLI-022, scope=function)"""
+    import tempfile
+    from journalkit.watch import _affected_booklets, _watched_files
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [{sequence: [daily/front]}]",
+                                daily="a6", weekly="a6")
+        root = path.parent.parent
+        project = Project(root)
+        other = root / "booklets" / "other.yaml"
+        other.write_text("pages: [weekly]")
+        booklets = [(project, path), (project, other)]
+        daily = root / "templates" / "daily.yaml"
+        assert _affected_booklets(booklets, [daily]) == [(project, path)]
+        assert path in _watched_files({project}, [])
+
+
+def test_font_check_covers_booklets():
+    """@relation(JK-CLI-042, scope=function)"""
+    import tempfile
+    from journalkit.checks import check_fonts
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf = Path(tmp) / "book.pdf"
+        pdf.write_bytes(b"/BaseFont /ABCDEF+Montserrat-Medium /BaseFont /Inter-Bold")
+        lines = []
+        assert check_fonts([(pdf, {"Montserrat", "Inter"}, False)], out=lines.append) == 0
+        assert check_fonts([(pdf, {"Montserrat"}, False)], out=lines.append) == 1
+        assert check_fonts([(pdf, {"Montserrat"}, True)], out=lines.append) == 1
+
+
+def test_booklet_rejects_malformed_entries():
+    """@relation(JK-DOC-060, JK-DOC-063, JK-DOC-072, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily]")
+        root = path.parent.parent
+        (root / "templates" / "empty.yaml").write_text("templates: {t: {}}\npages: []\n")
+        for bad, needle in (("pages: [empty]", "no pages"),
+                            ("pages: [{document: daily, template: [x]}]", "template must be a name"),
+                            ("pages: [daily/]", "no template ''"),
+                            ("pages: [{document: daily, each: {day: [[1, 2]]}}]", "string or a number"),
+                            ("pages: [{document: daily, each: {day: [null]}}]", "string or a number")):
+            path.write_text(bad)
+            _raises(lambda: jk_booklet.load(path), needle)
+        path.write_text("booklet: same\npages: [daily]")
+        (root / "booklets" / "twin.yaml").write_text("booklet: same\npages: [daily]")
+        _raises(lambda: jk_booklet.load(path), "same", "twin.yaml")
+        for bad in ("booklet: a/b", "booklet: [a]", "booklet: .hidden"):
+            path.write_text(bad + "\npages: [daily]")
+            _raises(lambda: jk_booklet.load(path), "plain name")
+
+
+def test_booklet_sources_resolve_from_anywhere():
+    """@relation(JK-PRJ-011, JK-PRJ-012, JK-PRJ-019, scope=function)"""
+    import os
+    import tempfile
+    from journalkit import booklet as jk_booklet
+    from journalkit.project import is_booklet, sources_to_booklets
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily]")
+        root = path.parent.parent
+        (root / "booklets" / "a.yml").write_text("pages: [daily]")
+        (root / "booklets" / ".hidden.yaml").write_text("pages: [daily]")
+        found = [p.name for _, p in sources_to_booklets([str(root)])]
+        assert found == ["a.yml", "book.yaml"], "sorted, .yml included, dot-files skipped"
+        cwd = os.getcwd()
+        try:
+            os.chdir(root / "booklets")
+            assert is_booklet(Path("book.yaml")), "a relative path is resolved first"
+        finally:
+            os.chdir(cwd)
+        # --project supplies modules/icons/out; references stay with the booklet's project.
+        elsewhere = Path(tmp) / "elsewhere"
+        (elsewhere / "templates").mkdir(parents=True)
+        assert len(jk_booklet.load(path, Project(elsewhere)).placements) == 2
+
+
+def test_build_reports_booklet_problems():
+    """@relation(JK-CLI-016, JK-CLI-015, JK-CLI-004, scope=function)"""
+    import contextlib
+    import io
+    import tempfile
+    from journalkit import cli
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "booklet: named\npages: [daily/back]")
+        root = path.parent.parent
+        (root / "booklets" / "z.yaml").write_text("pages: [nowhere]")
+        real = cli._tool
+        err = io.StringIO()
+        try:
+            cli._tool = lambda name: None
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                assert cli.main(["build", str(root)]) == 1
+        finally:
+            cli._tool = real
+        text = err.getvalue()
+        assert "inkscape" in text and "journalkit doctor" in text, text
+        assert "error: z.yaml: booklet z" in text and "nowhere" in text, "each booklet fails alone"
+        assert "z.yaml: z.yaml" not in text, "the file is named once"
+
+
+def test_check_covers_booklet_pdfs():
+    """@relation(JK-CLI-042, scope=function)"""
+    import contextlib
+    import io
+    import tempfile
+    from journalkit import cli
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily]")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["check", str(path.parent.parent)])
+        assert "book.pdf" in out.getvalue(), "the booklet's PDF is part of the font check"
+        path.write_text("pages: [missing]")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            assert cli.main(["check", str(path.parent.parent)]) == 1, "an unloadable booklet fails"
+
+
+def test_watch_selects_what_to_rebuild():
+    """@relation(JK-CLI-022, scope=function)"""
+    import tempfile
+    from journalkit.watch import referenced_documents, select_rebuild
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily]", daily="a6", weekly="a6")
+        root = path.parent.parent
+        project = Project(root)
+        other = root / "booklets" / "other.yaml"
+        other.write_text("pages: [weekly]")
+        daily, weekly = root / "templates" / "daily.yaml", root / "templates" / "weekly.yaml"
+        pairs = [(project, daily), (project, weekly)]
+        booklets = [(project, path), (project, other)]
+        assert select_rebuild([path], pairs, booklets) == [(project, path)]
+        assert select_rebuild([weekly], pairs, booklets) == [(project, weekly), (project, other)]
+        icon = root / "icons" / "x.svg"
+        assert select_rebuild([icon], pairs, booklets) == pairs + booklets
+        # Watching one file: a sibling template rebuilds only the booklets using it.
+        assert select_rebuild([weekly], [(project, daily)], booklets) == [(project, other)]
+        assert select_rebuild([root / "booklets" / "new.yaml"], [(project, daily)], []) == []
+        for broken in ("pages: 5", "pages: [{sequence: 5}]", "pages: [[1]]"):
+            other.write_text(broken)
+            assert referenced_documents(other) is None, broken
+            assert (project, other) in select_rebuild([daily], pairs, booklets), \
+                "an unreadable booklet is rebuilt rather than crashing the watcher"
+        other.write_text("pages: [weekly]")
+        # A template that won't decode is read by its stem, not fatal.
+        weekly.write_bytes(b"document: weekly\n# caf\xe9\n")
+        assert (project, other) in select_rebuild([weekly], pairs, booklets)
+        # A deleted template took its document name with it: every booklet rebuilds.
+        gone = root / "templates" / "gone.yaml"
+        assert select_rebuild([gone], pairs, booklets) == booklets
+        # Renaming a document rebuilds the booklets left using its old name.
+        weekly.write_text(SPREAD % {"name": "wk", "size": "a6"})
+        assert (project, other) in select_rebuild([weekly], pairs, booklets)
+
+
+# -------------------------------------------------------------------------- binding
+def _read_folded(plan):
+    """Reading order of signatures folded from ``plan``'s sheets.
+
+    Nested sheets read: down through the sheets, front right then back left;
+    then back up, back right then front left.
+    """
+    order = []
+    for front, back in plan:
+        order += [front.right, back.left]
+    for front, back in reversed(plan):
+        order += [back.right, front.left]
+    return order
+
+
+def _signatures(plan, sheets_per_signature):
+    """Split a plan into its signatures (the last one may be shorter)."""
+    size = sheets_per_signature or len(plan)
+    return [plan[i:i + size] for i in range(0, len(plan), size)]
+
+
+def test_signature_arrangement_reads_in_order_when_folded():
+    """@relation(JK-DOC-082, JK-DOC-083, JK-DOC-084, JK-DOC-085, scope=function)"""
+    from journalkit.imposition import blanks, sheets
+
+    for count in range(1, 42):
+        for per in (None, 1, 2, 4):
+            plan = sheets(count, per)
+            order = []
+            for signature in _signatures(plan, per):
+                order += _read_folded(signature)
+            pages = [i for i in order if i is not None]
+            assert pages == list(range(count)), (count, per, order)
+            assert all(i is None for i in order[count:]), "blanks only at the end"
+            assert blanks(count, per) == len(order) - count < 4
+            if per:
+                full = [s for s in _signatures(plan, per)][:-1]
+                assert all(len(s) == per for s in full), "every signature but the last is full"
+    first_front, first_back = sheets(8)[0]
+    assert (first_front.left, first_front.right) == (7, 0), "the outer sheet carries the covers"
+    assert sheets(0) == []
+
+
+def test_binding_options_are_validated():
+    """@relation(JK-DOC-080, JK-DOC-084, JK-DOC-086, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+    from journalkit.imposition import Binding
+
+    assert Binding.parse(None, "b") == Binding(style="sequential", flip="short")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "pages: [daily]")
+        for bad, needle in (("{style: perfect}", "perfect"),
+                            ("{style: signatures, sheets_per_signature: 0}", "positive"),
+                            ("{flip: sideways}", "sideways"),
+                            ("{proof: yes please}", "proof"),
+                            ("{colour: red}", "colour"),
+                            ("{proof: true}", "only apply to style: signatures"),
+                            ("{style: sequential, flip: long}", "flip")):
+            path.write_text("binding: %s\npages: [daily]" % bad)
+            _raises(lambda: jk_booklet.load(path), needle)
+
+
+def test_signature_sheets_are_two_pages_wide():
+    """@relation(JK-DOC-082, JK-DOC-086, scope=function)"""
+    from journalkit.imposition import Side, sheet_side
+
+    page = '<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="95mm" ' \
+           'height="172mm" viewBox="0 0 95 172"><rect/></svg>'
+    svg = sheet_side(Side(1, None), [page, page], 95, 172)
+    assert 'width="190mm" height="172mm"' in svg
+    nested = re.findall(r"<svg [^>]*>", svg)[1]
+    assert 'x="0"' in nested and 'width="95"' in nested and "mm" not in nested, \
+        "a page is placed in the sheet's own units"
+    assert svg.count("<rect/>") == 1, "a blank half draws nothing"
+    assert "rotate(180" not in svg
+    assert "rotate(180 95 86)" in sheet_side(Side(0, 1), [page, page], 95, 172, turn=True)
+
+    # Two pages defining the same id stay apart on one sheet.
+    shared = page.replace("<rect/>", '<defs><linearGradient id="g"/></defs>'
+                          '<rect fill="url(#g)"/><use href="#g"/>')
+    svg = sheet_side(Side(0, 1), [shared, shared], 95, 172)
+    ids = re.findall(r'id="([^"]+)"', svg)
+    assert len(ids) == 2 and len(set(ids)) == 2, ids
+    for name in ids:
+        assert "url(#%s)" % name in svg and 'href="#%s"' % name in svg
+
+
+def test_signatures_need_one_page_size():
+    """@relation(JK-DOC-087, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), "binding: {style: signatures}\npages: [daily, wide]",
+                                daily="a6", wide="a5")
+        _raises(lambda: jk_booklet.load(path), "page 3 (wide/front)", "signatures")
+        path.write_text("pages: [daily, wide]")
+        assert any("148" in w for w in jk_booklet.load(path).warnings), "sequential only warns"
+
+
+def test_build_binds_signatures_with_a_proof():
+    """@relation(JK-DOC-081, JK-DOC-082, JK-DOC-085, JK-DOC-088, JK-CLI-016, JK-PRJ-017, scope=function)"""
+    import contextlib
+    import io
+    import shutil
+    import tempfile
+    from journalkit import booklet as jk_booklet
+    from journalkit import cli
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), """
+booklet: bound
+binding: {style: signatures, sheets_per_signature: 1, proof: true}
+pages: [daily, daily, daily]
+""")
+        root = path.parent.parent
+        (root / "templates" / "bound-pages.yaml").write_text(
+            "document: bound-pages\ntemplates: {t: {}}\n")
+        _raises(lambda: jk_booklet.load(path), "bound-pages", "proof")
+        (root / "templates" / "bound-pages.yaml").unlink()
+        if not (shutil.which("inkscape") and shutil.which("gs")):
+            print("     (skipped: inkscape and gs are not installed)")
+            return
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            assert cli.main(["build", str(root)]) == 0
+        assert "+ 2 blank" in log.getvalue(), "the padding is reported"
+        document = spec.load(root / "templates" / "daily.yaml")
+
+        def pdf_pages(name):
+            data = (root / "out" / name).read_bytes()
+            boxes = {tuple(round(float(v) * 25.4 / 72, 1) for v in m.split()[2:])
+                     for m in re.findall(rb"/MediaBox\s*\[([^\]]*)\]", data)}
+            return len(re.findall(rb"/Type\s*/Page[^s]", data)), boxes
+
+        count, boxes = pdf_pages("bound.pdf")
+        assert count == 2 * 2, "6 pages in 1-sheet signatures: 2 sheets, 2 sides each"
+        assert boxes == {(round(2 * document.width, 1), round(document.height, 1))}
+        count, boxes = pdf_pages("bound-pages.pdf")
+        assert count == 6 and boxes == {(round(document.width, 1), round(document.height, 1))}
+
+
+def test_zero_is_a_value_not_an_absence():
+    """@relation(JK-DOC-070, scope=function)"""
+    import tempfile
+
+    page = """
+vars: {n: 0}
+templates:
+  t:
+    content:
+      - {type: box, height: 10, label: "%s"}
+      - {type: habit_grid, habits: ["%s"]}
+      - {type: fields, columns: ["%s"]}
+      - {type: checklist, rows: 1, labels: ["%s"]}
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        counts = []
+        for text in ("${n}", "0"):
+            document = spec.load(_document(page % ((text,) * 4), Path(tmp)))
+            svg = Renderer(document).render_all()[0][1]
+            counts.append(svg.count("<path"))
+        assert counts[0] == counts[1], "a variable holding 0 draws as the text 0"
+
+
+def test_a_template_must_be_a_mapping():
+    """@relation(JK-DOC-011, scope=function)"""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _document("templates: {a: {}, b: notadict}\npages: [a]", Path(tmp))
+        _raises(lambda: spec.load(path), "template b", "mapping")
+        path = _document("vars: {m: 5}\ntemplates: {a: {margins: {top: '${m}'}}}", Path(tmp))
+        _raises(lambda: spec.load(path), "page a", "margins")
+
+
+def test_variables_are_refused_in_a_theme():
+    """@relation(JK-DOC-070, JK-DOC-073, scope=function)"""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        for source in ("templates: {t: {theme: {ink: '${x}'}}}",
+                       "theme: {ink: '${x}'}\ntemplates: {t: {}}"):
+            path = _document(source, Path(tmp))
+            _raises(lambda: spec.load(path), "theme")
+
+
+def test_booklet_outputs_never_collide():
+    """@relation(JK-DOC-060, JK-DOC-088, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), """
+booklet: book
+binding: {style: signatures, proof: true}
+pages: [daily]
+""")
+        other = path.parent / "other.yaml"
+        other.write_text("booklet: book-pages\npages: [daily]")
+        _raises(lambda: jk_booklet.load(path), "book-pages", "other.yaml")
+        _raises(lambda: jk_booklet.load(other), "proof", "book.yaml")
+        # A document named by a number works as a bare entry too.
+        (path.parent.parent / "templates" / "2026.yaml").write_text(
+            SPREAD % {"name": 2026, "size": "a6"})
+        other.write_text("booklet: year\npages: [2026]")
+        assert len(jk_booklet.load(other).placements) == 2
+        # Case-insensitive file systems would merge Daily.pdf and daily.pdf.
+        other.write_text("booklet: Daily\npages: [daily]")
+        _raises(lambda: jk_booklet.load(other), "Daily", "daily.yaml")
+        other.write_text("booklet: BOOK-Pages\npages: [daily]")
+        _raises(lambda: jk_booklet.load(path), "proof", "other.yaml")
+        # A document built alone can't overwrite a booklet's PDF or proof either.
+        from journalkit.cli import build_document
+        other.unlink()
+        root = path.parent.parent
+        for clash in ("Book", "book-pages"):
+            clashing = root / "templates" / "c.yaml"
+            clashing.write_text(SPREAD % {"name": clash, "size": "a6"})
+            _raises(lambda: build_document(clashing, root / "out", log=lambda *a: None),
+                    "book.yaml")
+        clashing.unlink()
+        # A numeric template name is a name like any other.
+        (root / "templates" / "m.yaml").write_text(
+            "document: m\ntemplates: {1: {content: []}}\npages: [{template: 1}]")
+        for entry in ("m/1", "{document: m, template: 1}"):
+            path.write_text("pages: [%s]" % entry)
+            assert len(jk_booklet.load(path).placements) == 1, entry
+        path.write_text("pages: [m/2]")
+        _raises(lambda: jk_booklet.load(path), "templates: 1")
+
+
+def test_booklet_keys_and_errors_help():
+    """@relation(JK-DOC-060, JK-DOC-063, scope=function)"""
+    import tempfile
+    from journalkit import booklet as jk_booklet
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = _booklet_project(Path(tmp), """
+x-spread: &spread [daily/front, daily/back]
+pages: [{sequence: *spread}]
+""")
+        assert len(jk_booklet.load(path).placements) == 2, "x- keys hold anchors"
+        path.write_text("document: d\ntemplates: {}\npages: []")
+        _raises(lambda: jk_booklet.load(path), "Documents go in templates/")
+        daily = path.parent.parent / "templates" / "daily.yaml"
+        daily.write_text(daily.read_text().replace("vars: {day: \"\", week: 0}",
+                                                   "vars: {day: \"\", week: 0.5}")
+                         .replace("${week}", "${week:02d}"))
+        path.write_text("pages: [daily, daily]")
+        book = jk_booklet.load(path)
+        _raises(lambda: jk_booklet.render(book), "page 1 (daily/front)", "week")
+
+
+def test_example_booklet():
+    """@relation(JK-QA-002, scope=function)"""
+    from journalkit import booklet as jk_booklet
+
+    book = jk_booklet.load(EXAMPLE / "booklets" / "journal.yaml")
+    assert not book.warnings, book.warnings
+    used = {d.name for d in book.documents()}
+    assert used == {spec.load(t).name for t in Project(EXAMPLE).templates()}, \
+        "the booklet draws on every document"
+    # Each daily recto and the verso after it share the weekday the booklet set.
+    for here, after in zip(book.placements, book.placements[1:]):
+        if here.page.template == "daily-front":
+            assert here.values.get("weekday"), "the booklet supplies the weekday"
+            assert after.values.get("weekday") == here.values["weekday"]
+    labels = [p.label for p in book.placements]
+    assert len(labels) > len(set(labels)), "pages repeat"
+    assert book.binding.style == "signatures" and book.binding.proof
+    assert (book.binding.sheets_per_signature or 0) * 4 < len(book.placements), \
+        "more than one signature"
+    for template in Project(EXAMPLE).templates():
+        document = spec.load(template)
+        assert any("${page}" in str(d) for d in document.decorations), \
+            "%s numbers its pages with a variable" % document.name
+
+
 # --------------------------------------------------------------------------
 if __name__ == "__main__":
     failures = 0

@@ -57,8 +57,8 @@ your own SVG icons.
 
 ## Requirements
 
-Python 3.10 or newer. PDF and PNG output use [Inkscape](https://inkscape.org),
-and multi-page PDFs also use [Ghostscript](https://ghostscript.com); SVG
-output needs neither.
+Python 3.10 or newer. PDF and PNG output, and booklets, use
+[Inkscape](https://inkscape.org), and multi-page PDFs also use
+[Ghostscript](https://ghostscript.com); SVG output needs neither.
 
 BSD 3-Clause License.

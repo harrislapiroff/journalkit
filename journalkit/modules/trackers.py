@@ -71,7 +71,7 @@ class HabitGrid(Module):
 
         for habit in habits:
             label = Rect(rect.x, y, label_width, row_height)
-            if habit:
+            if habit is not None and habit != "":
                 # Flush left — the gutter is the margin — and centred on the
                 # row, so the habit reads level with the markers it belongs to.
                 self.text(canvas, label.x,

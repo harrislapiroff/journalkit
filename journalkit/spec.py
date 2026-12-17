@@ -10,6 +10,7 @@ import yaml
 from .project import Project, import_module_file
 from .theme import Theme
 from .units import mm
+from .variables import BUILTINS, declared, iterations, references
 
 #: Icons shipped with JournalKit, searched after the project's own.
 BUILTIN_ICONS = Path(__file__).resolve().parent / "icons"
@@ -116,6 +117,11 @@ class PageSpec:
     theme: dict | None = None
     margins: Margins | None = None
     gap: float | None = None
+    #: Declared variables and their values for this page: the document's
+    #: defaults, the template's, then what the ``pages`` entry set.
+    vars: dict = field(default_factory=dict)
+    #: The template this page was made from, if any.
+    template: str | None = None
 
 
 @dataclass
@@ -133,6 +139,9 @@ class Document:
     icon_dirs: list[Path]
     source: Path
     project: Project | None = None
+    #: One page per template, as the template alone defines it — what a
+    #: booklet places for ``<document>/<template>``.
+    templates: dict = field(default_factory=dict)
 
     @property
     def size(self):
@@ -195,6 +204,65 @@ def load(path: str | Path, project: Project | None = None) -> Document:
     icon_dirs += [project.icons_dir, BUILTIN_ICONS]
 
     templates = data.get("templates", {}) or {}
+    where = path.name
+    document_vars = declared(data.get("vars"), "%s: vars" % where)
+    if references(data.get("theme") or {}):
+        raise ValueError("%s: variables can't be used in the document's theme" % where)
+    shared_decorations = data.get("decorations", []) or []
+
+    def make_page(name, template_name, merged, values) -> PageSpec:
+        for key in ("side", "orientation", "margins", "gap"):
+            if references(merged.get(key)):
+                raise ValueError("%s: page %s: variables can't be used in %s; "
+                                 "set them in module text instead" % (where, name, key))
+        orientation = merged.get("orientation", "portrait")
+        if orientation not in ORIENTATIONS:
+            raise ValueError("%s: unknown orientation %r (known: %s)"
+                             % (template_name or "page", orientation, ", ".join(ORIENTATIONS)))
+        page = PageSpec(
+            name=name,
+            side=merged.get("side", "right"),
+            orientation=orientation,
+            content=merged.get("content", []) or [],
+            decorations=merged.get("decorations", []) or [],
+            theme=merged.get("theme"),
+            margins=Margins.parse(merged["margins"]) if "margins" in merged else None,
+            gap=mm(merged["gap"]) if "gap" in merged else None,
+            vars=values,
+            template=template_name,
+        )
+        # Every variable a page uses must be declared, so the page builds on
+        # its own and a misspelt name is an error rather than a blank.
+        try:
+            used = references([page.content, page.decorations, shared_decorations])
+        except ValueError as exc:
+            raise ValueError("%s: page %s: %s" % (where, name, exc)) from None
+        if references(page.theme or {}):
+            raise ValueError("%s: page %s: variables can't be used in a page's theme; "
+                             "set them in module text instead" % (where, name))
+        unknown = sorted(used - set(BUILTINS) - set(values))
+        if unknown:
+            raise ValueError("%s: page %s uses undeclared variable(s) %s (declared: %s; "
+                             "built in: %s)" % (where, name, ", ".join(unknown),
+                                                ", ".join(sorted(values)) or "none",
+                                                ", ".join(BUILTINS)))
+        return page
+
+    def template_vars(template_name):
+        template = templates.get(template_name) or {}
+        own = declared(template.get("vars"), "%s: template %s: vars" % (where, template_name))
+        return {**document_vars, **own}
+
+    template_pages = {}
+    for template_name, template in templates.items():
+        template = template or {}
+        if not isinstance(template, dict):
+            raise ValueError("%s: template %s must be a mapping, not %r"
+                             % (where, template_name, template))
+        template_pages[str(template_name)] = make_page(
+            template_name, template_name,
+            {k: v for k, v in template.items() if k != "vars"}, template_vars(template_name))
+
     pages: list[PageSpec] = []
     entries = data.get("pages")
     if entries is None:
@@ -209,31 +277,26 @@ def load(path: str | Path, project: Project | None = None) -> Document:
             if template_name not in templates:
                 raise ValueError("page refers to unknown template %r" % template_name)
             template = templates[template_name] or {}
-        merged = dict(template)
-        merged.update({k: v for k, v in entry.items() if k not in ("repeat", "template")})
+        merged = {k: v for k, v in template.items() if k != "vars"}
+        merged.update({k: v for k, v in entry.items()
+                       if k not in ("repeat", "template", "vars", "as", "each")})
 
-        orientation = merged.get("orientation", "portrait")
-        if orientation not in ORIENTATIONS:
-            raise ValueError("%s: unknown orientation %r (known: %s)"
-                             % (template_name or "page", orientation, ", ".join(ORIENTATIONS)))
+        label = "%s: page %s" % (where, merged.get("name") or template_name or "page")
+        values = template_vars(template_name) if template_name else dict(document_vars)
+        entry_vars = declared(entry.get("vars"), label + ": vars")
+        loops = iterations(entry, label)
+        for name in set(entry_vars) | set(loops[0]):
+            if name not in values:
+                raise ValueError("%s sets undeclared variable %r (declared: %s)"
+                                 % (label, name, ", ".join(sorted(values)) or "none"))
 
-        count = int(entry.get("repeat", 1))
-        for index in range(count):
+        count = len(loops)
+        for index, loop in enumerate(loops):
             name = merged.get("name") or template_name or "page"
             if count > 1:
                 name = "%s-%02d" % (name, index + 1)
-            pages.append(
-                PageSpec(
-                    name=name,
-                    side=merged.get("side", "right"),
-                    orientation=orientation,
-                    content=merged.get("content", []) or [],
-                    decorations=merged.get("decorations", []) or [],
-                    theme=merged.get("theme"),
-                    margins=Margins.parse(merged["margins"]) if "margins" in merged else None,
-                    gap=mm(merged["gap"]) if "gap" in merged else None,
-                )
-            )
+            pages.append(make_page(name, template_name, merged,
+                                   {**values, **entry_vars, **loop}))
 
     return Document(
         name=data.get("document", {}).get("name", path.stem) if isinstance(data.get("document"), dict)
@@ -245,9 +308,10 @@ def load(path: str | Path, project: Project | None = None) -> Document:
         dots=dots,
         theme=theme,
         default_gap=default_gap,
-        decorations=data.get("decorations", []) or [],
+        decorations=shared_decorations,
         pages=pages,
         icon_dirs=icon_dirs,
         source=path,
         project=project,
+        templates=template_pages,
     )

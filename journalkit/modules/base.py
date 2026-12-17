@@ -209,8 +209,9 @@ class Module:
         read.  The estimate is coarse — real advances for capitals range from
         0.5em to over 0.9em — so it is only ever a safety net.
         """
-        if not text:
+        if text is None or text == "":
             return 0.0
+        text = str(text)
         tracking = mm(self.theme.get("%s.tracking" % style, 0) or 0)
         metrics = self.font_metrics(style)
         if metrics:
@@ -221,7 +222,7 @@ class Module:
     def draw_label(self, canvas, rect, text=None):
         """Top-left label, positioned by ``theme.label.dx`` / ``dy``."""
         text = self.opt("label") if text is None else text
-        if not text:
+        if text is None or text == "":  # 0 is a label; only absence is not
             return
         self.text(
             canvas,
@@ -281,7 +282,7 @@ class Module:
             ``theme.font.avg_advance``).
         """
         text = self.opt("label") if text is None else text
-        if not text:
+        if text is None or text == "":
             return None
         mode = self.theme.get("dots.reserve_label", "band")
         if mode in (None, False, "none"):

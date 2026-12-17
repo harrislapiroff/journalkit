@@ -65,7 +65,8 @@ def check_grid(sources: list[Path], out=print) -> int:
             _, content = renderer.content_rect(page_spec)
             _, sheet = renderer.sheet_rect(page_spec)
             canvas, ctx = renderer.render_page(page_spec)
-            children = [build_module(s, ctx) for s in page_spec.content]
+            resolved = renderer.resolve(page_spec, renderer.variables(page_spec))
+            children = [build_module(s, ctx) for s in resolved.content]
             placements = layout_stack(children, content, ctx.default_gap, ctx.grid, ctx)
 
             # Placements are checked in the coordinates they were laid out in
@@ -126,19 +127,23 @@ def check_fonts(pairs: list[tuple[Path, str, bool]], out=print) -> int:
     outlined text (the default) must embed **no** fonts at all: any font in
     the PDF means an SVG ``<text>`` slipped through and Inkscape set it in
     whatever it had. A document rendered with ``font.outline: false`` must
-    embed only its own family. Returns the number of PDFs that fail.
+    embed only its own family. ``family`` may be a set — a booklet's pages
+    come from several documents — and ``outlined`` is then true only if
+    every one of them outlines its text. Returns the number of PDFs that fail.
     """
     failed = 0
     for pdf, family, outlined in pairs:
         if not pdf.exists():
-            out("%-28s (not built — run `journalkit build --pdf`)" % pdf.name)
+            out("%-28s (not built — run `journalkit build`, with --pdf for documents)" % pdf.name)
             continue
         fonts = embedded_fonts(pdf)
         if outlined:
             good = not fonts
             shown = "text outlined, no fonts embedded" if not fonts else ", ".join(fonts)
         else:
-            wanted = family.replace(" ", "")
+            families = {family} if isinstance(family, str) else set(family)
+            wanted = tuple(f.replace(" ", "") for f in families)
+            family = ", ".join(sorted(families))
             good = bool(fonts) and all(f.startswith(wanted) for f in fonts)
             shown = ", ".join(fonts) or "(no embedded fonts)"
         out("%-28s %s" % (pdf.name, shown))

@@ -11,6 +11,7 @@ journalkit check            # placements on the grid, fonts embedded
 
 ```
 templates/   one YAML file per printable document (a spread, a section)
+booklets/    optional: YAML files collating those documents' pages into one PDF
 modules/     optional: Python files that add module types with @register
 icons/       optional: SVG icons, looked up by filename before the built-ins
 out/         what `journalkit build` writes; safe to delete

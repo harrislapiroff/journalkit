@@ -10,9 +10,10 @@ Each page is rendered to SVG, converted to PDF by Inkscape, and the pages
 joined by Ghostscript into `out/<document>.pdf`. A single-page document
 skips Ghostscript.
 
-The PDF page size is the document's `page.size`: trimmed pages. Imposing
-them onto a larger sheet is a job for the print dialog or an imposition
-tool.
+The PDF page size is the document's `page.size`: trimmed pages. To print
+sheets that fold into a sewn book, list the pages in a
+[booklet](booklets.md) bound in signatures: JournalKit imposes them two to a
+side, in folding order.
 
 ## Check
 
@@ -67,6 +68,8 @@ out/
   daily-01-front.svg       <document>-<nn>-<page>.svg
   daily-01-front.png       with --png
   daily.pdf                with --pdf
+  journal.pdf              a booklet: always built
+  journal-pages.pdf        its reading-order proof, with binding.proof
   preview/                 from journalkit preview
 ```
 

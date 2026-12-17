@@ -2,8 +2,9 @@
 
 YAML page definitions → print-ready SVG/PDF for a hand-bound journal, as a
 pipx-installable tool that runs on a *project directory* (`templates/`,
-optional `modules/` and `icons/`). Pure Python + PyYAML; Inkscape and
-Ghostscript are only needed for PDF/PNG.
+optional `booklets/`, `modules/` and `icons/`). Pure Python + PyYAML; Inkscape and
+Ghostscript are only needed for PDF/PNG and for booklets, which are always
+built as PDF.
 
 @../README.md
 
@@ -31,7 +32,8 @@ Two layers, deliberately:
 
 `examples/journal/` is a real three-document project that the tests and smoke
 run exercise (both grids, mirroring, the habit tracker, a landscape page and
-the month grid, packaged icons). Its
+the month grid, packaged icons, a `${page}` folio and the `journal` booklet,
+whose page count smoke verifies). Its
 templates are the test fixtures — keep them building.
 
 To drive, screenshot, or verify the renderer, use the `run-journalkit` skill
@@ -115,6 +117,16 @@ git tag v0.3.0 && git push origin v0.3.0
 - **Colour flows from one value.** `theme.ink` stands behind stroke, label,
   heading, dots and lines via `$theme.ink`; a new colour role should point at
   it rather than hard-code a hex. White knockouts are not themed on purpose.
+- **Variables are substituted before layout, never seen by modules.**
+  `Renderer.resolve` rewrites `${name}` in a page's content and decorations;
+  a module draws plain values. Every variable a page uses is declared with a
+  default in its document or template, so every document builds on its own;
+  a booklet only supplies values, and only to pages that declared them.
+- **A booklet never redefines a page.** It places pages exactly as their
+  document draws them; only position (and so `${page}`) and declared values
+  change. Side and size mismatches warn rather than fail — except a size
+  mismatch in a booklet bound in signatures, which is an error, since
+  differently sized pages cannot share a sheet.
 - **The registry protects built-ins.** A project module may not redefine
   `box`; two *project* files registering the same name replace one another,
   because two projects are routinely built in one process

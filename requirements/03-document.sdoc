@@ -63,6 +63,8 @@ A document shall define named ``templates`` and a ``pages`` list of
 template instances to render, in order. A page entry shall be a template
 name or a mapping with ``template`` plus any template key to override.
 Without ``pages``, every template shall render once in declaration order.
+Every template shall be checked whether or not a page uses it; a template
+that is not a mapping shall be an error naming it.
 <<<
 
 [REQUIREMENT]
@@ -71,7 +73,8 @@ STATUS: Active
 TITLE: Repeated pages
 STATEMENT: >>>
 A page entry with ``repeat: N`` shall expand to ``N`` pages named
-``<name>-01`` … ``<name>-NN``.
+``<name>-01`` … ``<name>-NN``. ``N`` shall be a positive integer and default
+to ``1``; any other value shall be an error naming it.
 <<<
 
 [REQUIREMENT]
@@ -290,6 +293,372 @@ A decoration with ``at`` shall be placed in the rectangle given by ``x``,
 ``content_center``; y anchors ``top``, ``bottom``, ``middle``,
 ``content_top``, ``content_bottom``, ``content_middle``. ``inner`` and
 ``outer`` shall mirror with the side.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Booklets
+
+[REQUIREMENT]
+UID: JK-DOC-060
+STATUS: Active
+TITLE: Booklet files
+STATEMENT: >>>
+A booklet shall be a YAML file in a project's ``booklets/`` directory that
+collates pages defined by the project's documents into one PDF. ``booklet:``
+shall name it and its output, defaulting to the file stem, and ``pages:``
+shall list its entries in order, and ``binding:`` shall say how they are
+laid out (JK-DOC-080). A booklet whose PDF or proof would have the same name
+as a document's, another booklet's or another booklet's proof in the same
+project shall be an error naming both files; names shall be compared
+without regard to case, as many file systems ignore it; building the
+document alone shall fail with the same error. Top-level keys beginning with
+``x-`` shall be ignored, so YAML anchors can be defined under them.
+<<<
+RATIONALE: >>>
+A hand-bound journal is assembled from several documents (a month, then its
+weeks, then their days); the booklet is the order they are printed and bound
+in, kept apart from the pages themselves.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-061
+STATUS: Active
+TITLE: Page references
+STATEMENT: >>>
+A booklet entry shall refer to pages by document name (``document:``, see
+JK-DOC-010): ``<document>`` shall place every page of that document in its
+own ``pages`` order, and ``<document>/<template>`` shall place one page
+rendered from that template. The mapping forms ``{document: <document>}``
+and ``{document: <document>, template: <template>}`` shall be equivalent.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-062
+STATUS: Active
+TITLE: Pages keep their document's definition
+STATEMENT: >>>
+Every page in a booklet shall be rendered exactly as its document defines
+it: the document's page size, margins, grids, theme, decorations and the
+template's side and orientation. The booklet shall not override them.
+<<<
+RATIONALE: >>>
+A page looks the same wherever it is printed, so a booklet can be proofed
+from its documents' own output.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-063
+STATUS: Active
+TITLE: Unknown references
+STATEMENT: >>>
+A reference to a document or template that does not exist, or to a
+document with no pages, shall be an error naming the booklet, the offending
+reference and the known documents or that document's templates. A booklet
+that places no pages shall be an error.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-064
+STATUS: Active
+TITLE: Repeated pages in a booklet
+STATEMENT: >>>
+A booklet entry with ``repeat: N`` shall place what it refers to ``N``
+times in succession. ``N`` shall be a positive integer and default to
+``1``; any other value shall be an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-065
+STATUS: Active
+TITLE: Repeated sequences
+STATEMENT: >>>
+A booklet entry ``{sequence: [...], repeat: N}`` shall place the entries of
+``sequence`` in order, and that whole run ``N`` times. A sequence's entries
+shall be any booklet entry, sequences included, so repeats nest.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-064
+
+[REQUIREMENT]
+UID: JK-DOC-066
+STATUS: Active
+TITLE: Booklet consistency warnings
+STATEMENT: >>>
+Building a booklet shall warn, naming the booklet and the 1-based page
+position, when a page's side does not match its position (odd positions
+are rectos, ``side: right``; even positions are versos, ``side: left``) and
+when a page's size differs from the booklet's first page. Pages that warn
+shall still be placed.
+<<<
+RATIONALE: >>>
+Mirroring is decided by each template's side; a recto that lands on a verso
+has its binding margin on the wrong edge once bound. Both are likely
+mistakes but can be deliberate, so they warn rather than fail.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-022
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Variables
+
+[TEXT]
+STATEMENT: >>>
+Variables put values that depend on where a page is printed (its page
+number, its place in a repeat) into the page's text. Every page must still
+build on its own, so a template declares the variables it uses, with
+defaults, and a booklet only supplies values.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-070
+STATUS: Active
+TITLE: Variable references
+STATEMENT: >>>
+Any string value in a module or decoration spec, at any depth, may contain
+``${name}``, replaced by the value of variable ``name`` before the page is
+laid out. ``${name:spec}`` shall format the value with a Python format
+specification (``${page:02d}``), and ``$${`` shall write a literal ``${``.
+A whole-value ``$theme.`` reference (JK-THM-003) shall be unaffected. A
+reference in a document's or page's ``theme`` shall be an error.
+<<<
+RATIONALE: >>>
+Substituting before layout means a module measures the text it will
+actually draw, and modules need no knowledge of variables.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-071
+STATUS: Active
+TITLE: Built-in variables
+STATEMENT: >>>
+Every page shall have the variables ``page`` (its 1-based position in the
+output being built), ``pages`` (the number of pages in that output),
+``document`` (its document's name) and ``booklet`` (the booklet's name, or
+an empty string outside a booklet). The output is the booklet when the page
+is built as part of one, and its document otherwise, so the same page may
+carry a different ``page`` in each. These names shall be reserved:
+declaring or setting one shall be an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-072
+STATUS: Active
+TITLE: Declared variables
+STATEMENT: >>>
+A document's ``vars:`` and a template's ``vars:`` shall declare variables as
+a mapping of name to default value (a string or a number). A template's
+declaration shall override the document's default, and an entry in the
+document's ``pages`` list may set ``vars:`` to override both for the pages
+it produces.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-073
+STATUS: Active
+TITLE: Undeclared variables are errors
+STATEMENT: >>>
+A reference to a variable that is neither built in nor declared by the
+page's document or template shall be an error naming the variable, the page
+and the file, whether or not a booklet would supply a value. An entry in a
+document's ``pages`` list that sets an undeclared variable shall be the same
+error.
+<<<
+RATIONALE: >>>
+Declaring with a default keeps every document buildable on its own, by
+``build``, ``watch`` and ``preview`` alike, and turns a misspelt name into
+an error instead of a blank on the printed page.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-074
+STATUS: Active
+TITLE: Booklets supply values
+STATEMENT: >>>
+A booklet's ``vars:``, and ``vars:`` on any of its entries or sequences,
+shall set variables for the pages they place. A value shall apply only to
+pages whose document or template declares that variable. The value nearest
+the page shall win, in this order from lowest to highest: document default,
+template default, document page entry, booklet ``vars:``, then booklet
+entries and sequences from outermost to innermost. A booklet value that no
+page in the booklet declares shall be a warning naming it.
+<<<
+RATIONALE: >>>
+One booklet may mix documents that declare different variables, so a value
+that one page does not use is not an error; a value that no page uses is
+most likely a misspelling.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-072
+
+[REQUIREMENT]
+UID: JK-DOC-075
+STATUS: Active
+TITLE: Loop variables
+STATEMENT: >>>
+An entry with ``repeat: N``, in a document's ``pages`` list or in a
+booklet, may give ``as: <name>`` to set variable ``<name>`` to ``1`` …
+``N`` for each repetition. The variable shall follow JK-DOC-073 and
+JK-DOC-074 like any other value the entry sets.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-012
+- TYPE: Parent
+  VALUE: JK-DOC-064
+
+[REQUIREMENT]
+UID: JK-DOC-076
+STATUS: Active
+TITLE: Repeating over values
+STATEMENT: >>>
+An entry in a document's ``pages`` list or in a booklet may give
+``each: {<name>: [<value>, ...]}`` instead of ``repeat``, to place what it
+refers to once per value with ``<name>`` set to that value. Several names
+shall be stepped together and their lists shall be the same length. Giving
+both ``each`` and ``repeat``, or lists of different lengths, shall be an
+error. In a document, the pages it produces shall be named as for
+``repeat`` (JK-DOC-012).
+<<<
+RATIONALE: >>>
+Month names, weekday names and the like are values, not counts; without
+this they would need one entry per value.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Binding
+
+[TEXT]
+STATEMENT: >>>
+How a booklet's pages are laid out in its PDF. Positions and the ``page``
+variable always count in reading order; binding only decides where each
+page lands on paper.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-080
+STATUS: Active
+TITLE: Binding style
+STATEMENT: >>>
+A booklet's ``binding.style`` shall be ``sequential`` (the default) or
+``signatures``; any other value, or an unknown key under ``binding``, shall
+be an error naming it. ``sheets_per_signature``, ``flip`` and ``proof``
+apply only to signatures; giving one with ``sequential`` shall be an error.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-081
+STATUS: Active
+TITLE: Sequential binding
+STATEMENT: >>>
+With ``sequential`` binding the PDF shall hold one PDF page per booklet
+page, in reading order, each at its own page size.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-082
+STATUS: Active
+TITLE: Signature sheets
+STATEMENT: >>>
+With ``signatures`` binding the PDF shall hold sheets twice the page width
+and the page height, two pages side by side, one PDF page per side of each
+sheet: the front of a sheet, then its back. Sheets shall be in printing
+order: the signatures in turn, and within a signature its outermost sheet
+first.
+<<<
+RATIONALE: >>>
+Printed double-sided and stacked as they come off the printer, each
+signature's sheets nest correctly when folded in half.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-083
+STATUS: Active
+TITLE: Page arrangement in a signature
+STATEMENT: >>>
+In a signature of ``n`` pages (``n`` a multiple of four), counting its pages
+and sheets from 1, sheet ``k`` shall carry pages ``n − 2k + 2`` (left) and
+``2k − 1`` (right) on its front, and ``2k`` (left) and ``n − 2k + 1``
+(right) on its back, so that the folded signature reads in order with
+every recto to the right of the fold. SVG ids of the two pages on a sheet
+shall be kept apart, so a reference on one page never resolves to the
+other page's definition.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-084
+STATUS: Active
+TITLE: Signature size
+STATEMENT: >>>
+``binding.sheets_per_signature: N`` shall split the pages into consecutive
+signatures of ``4N`` pages, the last taking only as many sheets as its
+pages need. ``N`` shall be a positive integer; without it, every page shall
+go into one signature.
+<<<
+RATIONALE: >>>
+A thick book is sewn from several signatures; a thin one is a single
+folded booklet.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-085
+STATUS: Active
+TITLE: Blank padding
+STATEMENT: >>>
+When the page count does not fill the last signature's sheets, blank pages
+shall be added at the end of the last signature, carrying only the page
+background. The build shall report how many were added. Blank pages shall
+not count towards the ``page`` or ``pages`` variables.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-086
+STATUS: Active
+TITLE: Duplex flip
+STATEMENT: >>>
+``binding.flip`` shall be ``short`` (the default), with every side drawn
+upright, for printers that turn the sheet over its short edge; or
+``long``, with the back of every sheet turned 180°, for printers that turn
+it over its long edge. Any other value shall be an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-087
+STATUS: Active
+TITLE: Signatures need one page size
+STATEMENT: >>>
+With ``signatures`` binding, a page whose size differs from the booklet's
+first page shall be an error naming its position, rather than the warning
+of JK-DOC-066.
+<<<
+RATIONALE: >>>
+Two pages share a sheet and a fold; there is no sensible place for a page
+of another size.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-066
+
+[REQUIREMENT]
+UID: JK-DOC-088
+STATUS: Active
+TITLE: Reading-order proof
+STATEMENT: >>>
+With ``binding.proof: true`` a booklet bound in signatures shall also write
+``<booklet>-pages.pdf``, its pages in reading order as with sequential
+binding.
+<<<
+RATIONALE: >>>
+Imposed sheets are hard to proofread; the proof shows the book as it will
+be read.
 <<<
 
 [[/SECTION]]

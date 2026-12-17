@@ -50,6 +50,23 @@ decorations:
   - type: rule
     edge: inner
     offset: 4        # even, so the rule sits on the 2mm grid like everything else
+  # The page number, centred under the text block. `page` counts within
+  # whatever is being built: this document alone, or a booklet using it.
+  - type: text
+    text: "${page}"
+    size: 7pt
+    weight: 400
+    align: center
+    at:
+      x: {from: content_center, offset: -5}
+      y: {from: bottom, offset: 6}
+      width: 10
+      height: 4
+
+# Variables a booklet may fill in; the defaults are what a standalone build
+# prints. booklets/journal.yaml steps `weekday` through the week.
+vars:
+  weekday: ""
 
 templates:
 
@@ -63,9 +80,11 @@ templates:
           - {label: "LOC."}            # takes the rest
 
       # Blank line for the day's theme or title — "First day in Spain!".
-      # Unlabelled on purpose: it is one writing line, matching the row above.
+      # Unlabelled on its own, so it is one writing line matching the row
+      # above; in the booklet it carries the day of the week.
       - type: box
         height: 6
+        label: "${weekday}"
 
       - type: heading
         text: MORNING

@@ -11,9 +11,9 @@ journalkit init my-journal && cd my-journal
 journalkit build --pdf
 ```
 
-Pure Python plus PyYAML. PDF and PNG export shell out to **Inkscape** (for
-font embedding) and, for multi-page documents, **Ghostscript**; SVG output
-needs neither.
+Pure Python plus PyYAML. PDF and PNG export, and booklets, shell out to
+**Inkscape** (for font embedding) and, for multi-page documents,
+**Ghostscript**; SVG output needs neither.
 
 **Documentation: <https://harrislapiroff.github.io/journalkit/>** — a
 tutorial, task guides, the full reference, and the reasoning behind the
@@ -50,6 +50,7 @@ JournalKit runs on a directory. `journalkit init` creates one:
 ```
 my-journal/
   templates/   one YAML document per printable thing (a spread, a section)
+  booklets/    optional: documents' pages collated into one bound PDF
   modules/     optional: Python files adding module types with @register
   icons/       optional: SVG icons, looked up by stem before the built-ins
   out/         what `journalkit build` writes
@@ -59,7 +60,8 @@ Every command takes zero or more sources — a project directory or a single
 YAML file — and defaults to the directory you are in:
 
 ```sh
-journalkit build                      # every templates/*.yaml → out/*.svg
+journalkit build                      # every templates/*.yaml → out/*.svg,
+                                      # every booklets/*.yaml → out/<booklet>.pdf
 journalkit build --pdf                # + one multi-page PDF per document
 journalkit build --png --dpi 150      # + a preview PNG per page
 journalkit build --debug --png        # overlay the module grid and margin box
@@ -117,8 +119,47 @@ templates:
 pages: [front, back]
 ```
 
-`examples/journal/` in this repository is a complete project with two
-documents, and `journalkit init` writes a smaller one to start from.
+`examples/journal/` in this repository is a complete project with three
+documents and a booklet, and `journalkit init` writes a smaller one to start
+from.
+
+## Booklets and variables
+
+A booklet, in `booklets/`, collates pages from the project's documents into
+one PDF in binding order. It refers to documents by name, repeats pages and
+runs of pages, and fills in variables the pages declare:
+
+```yaml
+# booklets/journal.yaml → out/journal.pdf
+pages:
+  - monthly                          # every page of a document
+  - sequence:
+      - weekly
+      - sequence: [daily/daily-front, daily/daily-back]   # document/template
+        each: {weekday: [MON, TUE, WED, THU, FRI, SAT, SUN]}
+    repeat: 4
+```
+
+```yaml
+# templates/daily.yaml
+vars: {weekday: ""}                  # declared, with what a standalone build prints
+decorations:
+  - {type: text, text: "${page}", at: {y: {from: bottom, offset: 6}, height: 4}}
+templates:
+  daily-front:
+    content:
+      - {type: box, height: 5, label: "${weekday}"}
+```
+
+`binding: {style: signatures, sheets_per_signature: 4}` imposes the pages
+on double-sided sheets twice the page width, ready to fold into signatures
+and sew; the default, `sequential`, is the pages in order.
+`${page}`, `${pages}`, `${document}` and `${booklet}` are built in; `page`
+counts within whatever is being built, the document or the booklet. A
+variable a document does not declare is an error. `build` and `watch` always
+build booklets, so a project with one needs Inkscape and Ghostscript; it
+warns when a recto lands on a verso position or page sizes differ (bound in
+signatures, a size mismatch is an error).
 
 ## The two grids
 
@@ -428,10 +469,13 @@ shortest complete built-in.
 ```
 journalkit/         the library — what `pipx install journalkit` ships
   cli.py            build · watch · preview · check · modules · doctor · init
-  project.py        the project directory: templates/, modules/, icons/, out/
+  project.py        the project directory: templates/, booklets/, modules/, icons/, out/
   units.py          lengths and grid snapping
   geometry.py       Rect
   spec.py           YAML -> document model
+  booklet.py        booklets: documents' pages collated in order
+  imposition.py     binding booklets in folded signatures
+  variables.py      ${name} in page text
   layout.py         stack and row solving
   theme.py          defaults + deep merge
   icons.py          icon loading and placement
@@ -444,10 +488,11 @@ journalkit/         the library — what `pipx install journalkit` ships
   watch.py          rebuild-on-change and stdin preview
   modules/          module registry and the built-in library
   scaffold/         what `journalkit init` copies into a new project
-examples/journal/   a complete three-document project
+examples/journal/   a complete three-document project with a booklet
 tools/
   dev.py            repo-only tasks: test, smoke, clean, reqs, geom, ink, pages
   extract_icons.py  icon extraction helper
+  diagrams.py       the binding diagrams in docs/assets/diagrams/
 tests/              run with `.venv/bin/python tools/dev.py test`
 requirements/       StrictDoc requirements; `tools/dev.py reqs` (strictdoc_config.py)
 docs/ + zensical.toml  the documentation site (Zensical); `zensical serve`

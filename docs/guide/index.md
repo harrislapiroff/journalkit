@@ -12,4 +12,5 @@ How to do particular things. They assume the basics from the
 | [Decorations](decorations.md) | rules and text outside the content flow |
 | [Custom modules](custom-modules.md) | a module type in Python |
 | [Iterating with watch and preview](iterating.md) | seeing changes as you edit |
+| [Assembling a booklet](booklets.md) | documents' pages in binding order, page numbers, values per page |
 | [Printing and checking](printing.md) | the PDF, and checking it |

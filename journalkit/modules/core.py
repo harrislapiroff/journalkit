@@ -96,7 +96,7 @@ class Fields(_Framed):
         super().__init__(spec, ctx)
         self.columns = []
         for column in spec.get("columns", []):
-            if isinstance(column, str):
+            if not isinstance(column, dict):
                 column = {"label": column}
             self.columns.append(column)
 
@@ -289,7 +289,7 @@ class Checklist(_Framed):
             self.frame(canvas, box)
             row_label = labels[index] if index < len(labels) else None
             self.draw_dots(canvas, box, label=row_label)
-            if row_label:
+            if row_label is not None and row_label != "":
                 self.draw_label(canvas, box, row_label)
             y += row_height + row_gap
 

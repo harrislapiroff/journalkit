@@ -25,7 +25,7 @@ Plain `pip install journalkit` works too, in any Python 3.10+ environment.
 
 ## Inkscape and Ghostscript
 
-Only needed for PDF and PNG output. Inkscape does the conversion;
+Only needed for PDF and PNG output, and for booklets. Inkscape does the conversion;
 Ghostscript joins the pages of a multi-page document into one PDF.
 
 === "macOS"
@@ -55,7 +55,7 @@ journalkit doctor
 ```
 
 ```
-tools (only needed for --pdf and --png):
+tools (only needed for --pdf, --png and booklets):
   ok   inkscape  /opt/homebrew/bin/inkscape
   ok   gs        /opt/homebrew/bin/gs
 fonts:
