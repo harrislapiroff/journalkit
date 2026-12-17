@@ -273,6 +273,12 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
                     expand(child, inner, "%s > sequence[%d]" % (label, index))
             else:
                 for page in pages:
+                    fixed = sorted(set(inner) & page.dates_from)
+                    if fixed:
+                        raise ValueError(
+                            "%s: sets %s, but document %s's dates: for page %s were "
+                            "worked out from its own value of it; set the dates in the "
+                            "booklet instead" % (label, ", ".join(fixed), doc.name, page.name))
                     placements.append(Placement(
                         doc, page, {k: v for k, v in inner.items() if k in page.vars}))
 

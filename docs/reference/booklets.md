@@ -289,7 +289,11 @@ Exactly one of the entry's `repeat`, `until` and `for` says how many dates
 there are. Every date is counted from `start`, so monthly steps from the
 31st land on each month's last day rather than drifting. `start` and `until`
 may refer to a value set around the entry — an enclosing sequence's date,
-or a booklet `vars:` value — so a run of days can start from its week:
+or a booklet `vars:` value — so a run of days can start from its week.
+In a document's `pages` list they see the document's own values, and the
+dates are fixed when the document loads, so a booklet that sets a variable
+they read is an error; step through the dates in the booklet instead.
+A run of days starting from its week:
 
 ```yaml
 pages:

@@ -122,6 +122,9 @@ class PageSpec:
     vars: dict = field(default_factory=dict)
     #: The template this page was made from, if any.
     template: str | None = None
+    #: Variables a ``dates:`` entry read to make this page's dates. They are
+    #: fixed when the document loads, so a booklet may not set them.
+    dates_from: frozenset = frozenset()
 
 
 @dataclass
@@ -290,13 +293,15 @@ def load(path: str | Path, project: Project | None = None) -> Document:
                 raise ValueError("%s sets undeclared variable %r (declared: %s)"
                                  % (label, name, ", ".join(sorted(values)) or "none"))
 
+        dates_from = frozenset(references(entry.get("dates")) - set(entry_vars))
         count = len(loops)
         for index, loop in enumerate(loops):
             name = merged.get("name") or template_name or "page"
             if count > 1:
                 name = "%s-%02d" % (name, index + 1)
-            pages.append(make_page(name, template_name, merged,
-                                   {**values, **entry_vars, **loop}))
+            page = make_page(name, template_name, merged, {**values, **entry_vars, **loop})
+            page.dates_from = dates_from
+            pages.append(page)
 
     return Document(
         name=data.get("document", {}).get("name", path.stem) if isinstance(data.get("document"), dict)

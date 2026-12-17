@@ -626,7 +626,10 @@ it) or ``dates.for`` (a length of time from ``start``, excluded at its end,
 so ``for: 1 month`` from the 1st is every day of that month). Each date
 shall be counted from ``start``. ``start`` and ``until`` may be a reference
 to a value set around the entry (``start: ${week}``), so a sequence can
-step from an enclosing sequence's date. ``dates`` without ``as``, with
+step from an enclosing sequence's date. In a document's ``pages`` list the
+dates shall be fixed when the document loads, so a booklet setting a
+variable they were worked out from shall be an error naming it. ``dates``
+without ``as``, with
 ``each``, with none or more than one of ``repeat``, ``until`` and ``for``,
 or with an unknown key shall be an error. The variable shall follow
 JK-DOC-073 and JK-DOC-074 like any other value the entry sets.

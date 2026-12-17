@@ -165,6 +165,24 @@ pages:
     assert len(jk_booklet.render(book)) == 32
 
 
+def test_booklet_cannot_change_what_a_documents_dates_read(tmp_path):
+    """@relation(JK-DOC-093, scope=function)"""
+    root = _dated_project(tmp_path)
+    # A document's own dates: are fixed when it loads, so a booklet may not
+    # change a value they were worked out from.
+    (root / "templates" / "run.yaml").write_text("""
+page: {size: a6, margins: {all: 10}}
+vars: {first: 2027-01-04, date: 2027-01-04}
+templates: {t: {content: [{type: text, text: "${date}"}]}}
+pages: [{template: t, as: date, repeat: 2, dates: {start: "${first}"}}]
+""")
+    path = root / "booklets" / "book.yaml"
+    path.write_text("vars: {first: 2027-03-01}\npages: [run]")
+    raises(lambda: jk_booklet.load(path), "first", "run")
+    path.write_text("vars: {date: 2027-03-01}\npages: [run]")
+    jk_booklet.load(path)
+
+
 def test_month_grid_prints_a_real_month(ctx):
     """@relation(JK-MOD-024, scope=function)"""
     ctx.theme = ctx.theme.derive({"font": {"outline": False}})
