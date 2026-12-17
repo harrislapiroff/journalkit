@@ -42,8 +42,9 @@ optional = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# tests/support.py holds the constants and helpers the test modules import.
-pythonpath = ["tests"]
+# The checkout, so tests exercise the working tree even where journalkit is
+# not installed (or an older copy is); tests/ for tests/support.py.
+pythonpath = [".", "tests"]
 addopts = ["-ra"]
 
 [build-system]
