@@ -493,7 +493,7 @@ tools/
   dev.py            repo-only tasks: test, smoke, clean, reqs, geom, ink, pages
   extract_icons.py  icon extraction helper
   diagrams.py       the binding diagrams in docs/assets/diagrams/
-tests/              run with `.venv/bin/python tools/dev.py test`
+tests/              pytest; `.venv/bin/python tools/dev.py test` (args pass through)
 requirements/       StrictDoc requirements; `tools/dev.py reqs` (strictdoc_config.py)
 docs/ + zensical.toml  the documentation site (Zensical); `zensical serve`
 ```

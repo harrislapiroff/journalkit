@@ -9,7 +9,7 @@ needs: the test suite, the end-to-end smoke run, and a few measurement tools
 for checking rendered geometry while changing the renderer.
 
     doctor   `journalkit doctor` on the example, plus the venv
-    test     run tests/
+    test     run tests/ with pytest; extra arguments go to pytest (-k NAME, -x)
     smoke    build the example journal, tests, check, pdf geometry
     clean    delete the example's out/
     reqs     validate + export requirements/ (StrictDoc), list untested ones,
@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "journal"
 OUT = EXAMPLE / "out"
 PX_PER_MM = 96 / 25.4
-PIP_SETUP = "python3 -m venv .venv && .venv/bin/pip install -e ."
+PIP_SETUP = "python3 -m venv .venv && .venv/bin/pip install -e . pytest"
 
 
 def sh(cmd, **kw):
@@ -190,10 +190,20 @@ def cmd_pages(args) -> int:
 
 
 # ---------------------------------------------------------------- test / clean / smoke
+def _pytest(*args) -> list[str]:
+    return [_python(), "-m", "pytest", *args]
+
+
+def _have_pytest() -> bool:
+    return sh([_python(), "-c", "import pytest"]).returncode == 0
+
+
 def cmd_test(args) -> int:
-    result = sh([_python(), str(ROOT / "tests" / "test_journalkit.py")], cwd=ROOT)
-    print(result.stdout.rstrip() or result.stderr.rstrip())
-    return result.returncode
+    """Run tests/ with pytest, streaming its output; extra arguments pass through."""
+    if not _have_pytest():
+        print("pytest is not installed — run: %s" % _setup_hint())
+        return 1
+    return subprocess.run(_pytest("-q", *getattr(args, "pytest_args", [])), cwd=ROOT).returncode
 
 
 def cmd_clean(args) -> int:
@@ -323,8 +333,7 @@ def cmd_smoke(args) -> int:
     steps.append(("doctor", cmd_doctor(argparse.Namespace())))
     steps.append(("build", _step("build (svg + pdf + png)",
                                  _journalkit("build", str(EXAMPLE), "--pdf", "--png", "--dpi", "110"))))
-    steps.append(("tests", _step("tests", sh([_python(), str(ROOT / "tests" / "test_journalkit.py")],
-                                             cwd=ROOT), tail=1)))
+    steps.append(("tests", _step("tests", sh(_pytest("-q"), cwd=ROOT), tail=1)))
     steps.append(("check", _step("check (grid + fonts)", _journalkit("check", str(EXAMPLE)))))
     print("\n=== pdf geometry ===")
     steps.append(("pages", cmd_pages(argparse.Namespace(pdf=str(OUT / "daily.pdf")))))
@@ -368,7 +377,8 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("doctor", help="venv + `journalkit doctor` on the example").set_defaults(func=cmd_doctor)
-    sub.add_parser("test", help="run the test suite").set_defaults(func=cmd_test)
+    sub.add_parser("test", help="run the test suite (pytest); extra arguments go to pytest",
+                   add_help=False).set_defaults(func=cmd_test)
     sub.add_parser("smoke", help="build the example, tests, check, pdf geometry").set_defaults(func=cmd_smoke)
     sub.add_parser("clean", help="delete examples/journal/out and dist/").set_defaults(func=cmd_clean)
     p = sub.add_parser("reqs", help="validate + export requirements/ with StrictDoc")
@@ -391,7 +401,10 @@ def main(argv=None) -> int:
     p.add_argument("--expect", type=int, metavar="N", help="fail unless the PDF has N pages")
     p.set_defaults(func=cmd_pages)
 
-    args = parser.parse_args(argv)
+    args, extra = parser.parse_known_args(argv)
+    if extra and args.command != "test":
+        parser.error("unrecognized arguments: %s" % " ".join(extra))
+    args.pytest_args = extra
     return args.func(args)
 
 
