@@ -84,14 +84,18 @@ def shift(date: _dt.date, count: int, unit: str) -> _dt.date:
     A month later is the same day of the month, or the month's last day when
     it is shorter: 31 January + 1 month is 28 (or 29) February.
     """
-    if unit == "day":
-        return date + _dt.timedelta(days=count)
-    if unit == "week":
-        return date + _dt.timedelta(weeks=count)
-    index = date.year * 12 + date.month - 1 + count
-    year, month = divmod(index, 12)
-    month += 1
-    return _dt.date(year, month, min(date.day, calendar.monthrange(year, month)[1]))
+    try:
+        if unit == "day":
+            return date + _dt.timedelta(days=count)
+        if unit == "week":
+            return date + _dt.timedelta(weeks=count)
+        index = date.year * 12 + date.month - 1 + count
+        year, month = divmod(index, 12)
+        month += 1
+        return _dt.date(year, month, min(date.day, calendar.monthrange(year, month)[1]))
+    except (OverflowError, ValueError):
+        raise ValueError("%s %+d %s(s) is outside the calendar (years 1 to 9999)"
+                         % (date, count, unit)) from None
 
 
 def series(spec, repeat, where: str, resolve=None) -> list[_dt.date]:
@@ -121,6 +125,15 @@ def series(spec, repeat, where: str, resolve=None) -> list[_dt.date]:
             value = resolve(value)
         return parse(value, "%s: dates.%s" % (where, key))
 
+    try:
+        return _series(spec, repeat, where, date_of)
+    except ValueError as exc:
+        if str(exc).startswith(where):
+            raise
+        raise ValueError("%s: dates: %s" % (where, exc)) from None
+
+
+def _series(spec, repeat, where, date_of):
     start = date_of("start")
     count, unit = parse_step(spec.get("step", "day"), "%s: dates.step" % where)
     ends = [k for k in ("until", "for") if k in spec] + (["repeat"] if repeat is not None else [])

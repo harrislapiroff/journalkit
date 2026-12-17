@@ -78,6 +78,8 @@ def test_date_and_number_offsets():
     raises(lambda: substitute("${s+1}", values), "'s'")
     raises(lambda: substitute("${n+1w}", values), "'n'")
     raises(lambda: substitute("${d+1y}", values), "bad variable reference")
+    raises(lambda: substitute("${d+3000000}", values), "outside the calendar")
+    raises(lambda: substitute("${d+120000m}", values), "outside the calendar")
 
 
 DATED = """
@@ -120,6 +122,8 @@ def test_date_sequence_errors(tmp_path):
              "fortnight"),
             ("{template: t, as: d, repeat: 2, dates: {start: soon}}", "soon"),
             ("{template: t, as: d, dates: {start: 2027-02-01, until: 2027-01-01}}", "before"),
+            ("{template: t, as: d, dates: {start: 9999-12-01, step: week, "
+             "until: 9999-12-31}}", "outside the calendar"),
             ("{template: t, as: x, repeat: 2, dates: {start: 2027-01-01}}", "'x'")):
         path = write_document(DATED + "pages: [%s]" % bad, tmp_path, "bad.yaml")
         raises(lambda: spec.load(path), needle)
