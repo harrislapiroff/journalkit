@@ -437,13 +437,15 @@ UID: JK-DOC-071
 STATUS: Active
 TITLE: Built-in variables
 STATEMENT: >>>
-Every page shall have the variables ``page`` (its 1-based position in the
-output being built), ``pages`` (the number of pages in that output),
-``document`` (its document's name) and ``booklet`` (the booklet's name, or
-an empty string outside a booklet). The output is the booklet when the page
-is built as part of one, and its document otherwise, so the same page may
-carry a different ``page`` in each. These names shall be reserved:
-declaring or setting one shall be an error naming it.
+Every page shall have the variables ``page`` (its number in the output
+being built: its 1-based position among the pages that output counts,
+unless numbering options change it, JK-DOC-100 to JK-DOC-105), ``pages``
+(the number of pages that output counts), ``document`` (its document's
+name) and ``booklet`` (the booklet's name, or an empty string outside a
+booklet). The output is the booklet when the page is built as part of one,
+and its document otherwise, so the same page may carry a different ``page``
+in each. These names shall be reserved: declaring or setting one shall be
+an error naming it.
 <<<
 
 [REQUIREMENT]
@@ -647,6 +649,103 @@ listed once and repeated; a start and a step describe a year of them.
 RELATIONS:
 - TYPE: Parent
   VALUE: JK-DOC-075
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Page numbering
+
+[TEXT]
+STATEMENT: >>>
+A ``numbering:`` mapping changes how ``page`` counts. ``style``, ``skip``
+and ``hidden`` describe a page and travel with it into a booklet;
+``start`` restarts the count of the output being built.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-100
+STATUS: Active
+TITLE: Where numbering is set
+STATEMENT: >>>
+``numbering:`` shall be accepted at a document's top level, on a template,
+on an entry in a document's ``pages`` list, at a booklet's top level, and on
+a booklet's entries and sequences. Its keys shall be ``style``, ``skip``,
+``hidden`` and ``start``; ``start`` shall not be accepted on a template. An
+unknown key, a value of the wrong kind, or a mapping that is not one shall
+be an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-101
+STATUS: Active
+TITLE: Unnumbered pages
+STATEMENT: >>>
+A page with ``skip: true`` shall not be counted: it shall not advance the
+count and shall not count towards ``pages``. A page with ``hidden: true``
+shall be counted but print no number. On either, ``page`` shall be empty
+under any format specification, so ``${page:02d}`` prints nothing rather
+than failing.
+<<<
+RATIONALE: >>>
+Covers and endpapers are usually left out of the count; a blank page or a
+chapter opener is usually counted but printed without its number.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-102
+STATUS: Active
+TITLE: Number styles
+STATEMENT: >>>
+``style`` shall be ``arabic`` (the default), ``lower-roman``,
+``upper-roman``, ``lower-alpha`` or ``upper-alpha``. An arabic ``page``
+shall be a number, so format specifications for numbers still apply; the
+others shall be text (``iv``, ``IV``; ``a`` … ``z``, ``aa`` …). A number
+below 1 in a roman or alphabetic style shall be an error naming the style.
+Any other style shall be an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-103
+STATUS: Active
+TITLE: Restarting the count
+STATEMENT: >>>
+``start: N`` (a whole number, 0 or more) shall set the number of the next
+counted page, from the first page that the document or booklet, or that
+entry or sequence, places. An entry that repeats shall restart at each
+repetition. When several restarts fall on one page, the one nearest the
+page shall win. A document's restarts shall number only the document built
+on its own; in a booklet, only the booklet's own restarts shall apply.
+<<<
+RATIONALE: >>>
+A booklet that continues an earlier volume starts at another number, and
+one numbered by section restarts at each. A restart belongs to the output
+being built, as ``page`` does, so a document's own numbering never
+reappears halfway through a booklet.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-104
+STATUS: Active
+TITLE: Which numbering wins
+STATEMENT: >>>
+For ``style``, ``skip`` and ``hidden``, the value nearest the page shall
+win, in this order from lowest to highest: the document's ``numbering``,
+the template's, the document's ``pages`` entry, the booklet's, then booklet
+entries and sequences from outermost to innermost.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-074
+
+[REQUIREMENT]
+UID: JK-DOC-105
+STATUS: Active
+TITLE: Numbering does not move pages
+STATEMENT: >>>
+Numbering shall change only the values of ``page`` and ``pages``. A page's
+position, and so the side its position expects (JK-DOC-066) and where it
+lands on a sheet (JK-DOC-083), shall not depend on numbering.
+<<<
 
 [[/SECTION]]
 

@@ -17,8 +17,8 @@ values for the variables its pages declare (``vars:``)::
         each: {weekday: [MON, TUE, WED, THU, FRI, SAT, SUN]}
 
 Every page is drawn exactly as its document defines it; the booklet changes
-only its position (and so its ``page`` number) and the values of variables
-the page declared.
+only its position, its ``page`` number (``numbering:``, see
+:mod:`journalkit.numbering`) and the values of variables the page declared.
 """
 
 from __future__ import annotations
@@ -28,14 +28,16 @@ from pathlib import Path
 
 import yaml
 
+from . import numbering as jk_numbering
 from . import spec
 from .imposition import Binding
 from .project import Project
 from .render import Renderer
 from .variables import declared, iterations, references
 
-ENTRY_KEYS = ("document", "template", "sequence", "repeat", "as", "each", "dates", "vars")
-BOOKLET_KEYS = ("booklet", "pages", "vars", "binding")
+ENTRY_KEYS = ("document", "template", "sequence", "repeat", "as", "each", "dates", "vars",
+              "numbering")
+BOOKLET_KEYS = ("booklet", "pages", "vars", "binding", "numbering")
 
 
 @dataclass
@@ -45,6 +47,10 @@ class Placement:
     document: spec.Document
     page: spec.PageSpec
     values: dict
+    #: The page's numbering with the booklet's overrides applied.
+    numbering: dict = field(default_factory=dict)
+    #: Where the booklet's count restarts at this page, if it does.
+    start: int | None = None
 
     @property
     def label(self) -> str:
@@ -59,6 +65,13 @@ class Booklet:
     placements: list[Placement]
     warnings: list[str] = field(default_factory=list)
     binding: Binding = field(default_factory=Binding)
+
+    def numbers(self) -> tuple[list, int]:
+        """``${page}`` for each placement, and ``${pages}`` for the booklet."""
+        try:
+            return jk_numbering.number([(p.numbering, p.start) for p in self.placements])
+        except ValueError as exc:
+            raise ValueError("booklet %s: %s" % (self.name, exc)) from None
 
     def documents(self) -> list[spec.Document]:
         """Each document the booklet draws pages from, once, in first-use order."""
@@ -224,7 +237,7 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     set_names: set[str] = set()
     read_names: set[str] = set()    # what dates: in the booklet itself use
 
-    def expand(entry, scope: dict, label: str) -> None:
+    def expand(entry, scope: dict, numbered: dict, label: str) -> None:
         entry = _split(entry)
         if not isinstance(entry, dict):
             raise ValueError("%s: an entry must be a name or a mapping, not %r" % (label, entry))
@@ -238,6 +251,7 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
             raise ValueError("%s: template goes with document, not sequence" % label)
 
         values = declared(entry.get("vars"), label + ": vars")
+        numbering = jk_numbering.parse(entry.get("numbering"), label)
         loops = iterations(entry, label, {**scope, **values})
         read_names.update(references(entry.get("dates")))
         set_names.update(values, loops[0])
@@ -268,11 +282,13 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
                                  % (label, doc.name, template,
                                     ", ".join(map(str, doc.templates)) or "none"))
 
+        overrides = {**numbered, **jk_numbering.page_keys(numbering)}
         for loop in loops:
             inner = {**scope, **values, **loop}
+            first = len(placements)
             if "sequence" in entry:
                 for index, child in enumerate(children, start=1):
-                    expand(child, inner, "%s > sequence[%d]" % (label, index))
+                    expand(child, inner, overrides, "%s > sequence[%d]" % (label, index))
             else:
                 for page in pages:
                     fixed = sorted(set(inner) & page.dates_from)
@@ -283,12 +299,21 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
                             "the booklet instead" % (label, ", ".join(fixed), doc.name,
                                                      page.name))
                     placements.append(Placement(
-                        doc, page, {k: v for k, v in inner.items() if k in page.vars}))
+                        doc, page, {k: v for k, v in inner.items() if k in page.vars},
+                        {**page.numbering, **overrides}))
+            # Each repetition restarts the count; an entry nearer the page
+            # has already set its own restart, and that one wins.
+            if "start" in numbering and placements[first].start is None:
+                placements[first].start = numbering["start"]
 
     top = declared(data.get("vars"), where + ": vars")
+    top_numbering = jk_numbering.parse(data.get("numbering"), where + ": numbering")
     set_names.update(top)
     for index, entry in enumerate(entries, start=1):
-        expand(entry, top, "%s: pages[%d]" % (where, index))
+        expand(entry, top, jk_numbering.page_keys(top_numbering),
+               "%s: pages[%d]" % (where, index))
+    if placements and "start" in top_numbering and placements[0].start is None:
+        placements[0].start = top_numbering["start"]
 
     if not placements:
         raise ValueError("%s: places no pages" % where)
@@ -345,14 +370,14 @@ def render(booklet: Booklet, *, debug: bool = False,
     ``booklet.warnings`` once each, however many times the page repeats.
     """
     renderers: dict[str, Renderer] = {}
-    total = len(booklet.placements)
+    numbers, total = booklet.numbers()
     out = []
     for position, placement in enumerate(booklet.placements, start=1):
         doc = placement.document
         renderer = renderers.get(doc.name)
         if renderer is None:
             renderer = renderers[doc.name] = Renderer(doc, debug=debug, background=background)
-        variables = renderer.variables(placement.page, position, total, booklet.name,
+        variables = renderer.variables(placement.page, numbers[position - 1], total, booklet.name,
                                        placement.values)
         try:
             canvas, _ = renderer.render_page(placement.page, variables)

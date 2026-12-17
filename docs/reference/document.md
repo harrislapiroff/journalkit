@@ -10,6 +10,7 @@ document: daily                 # name; default: the file stem
 modules: [../shared/extra.py]   # extra module files, relative to this file
 icons: [../shared/icons]        # extra icon directories, relative to this file
 vars: {weekday: "", day: 0}     # variables the pages may use, with defaults
+numbering: {start: 1}           # how ${page} counts; see page numbering
 
 page:
   size: [105, 170]              # [w, h] | {width, height} | a named size
@@ -49,6 +50,7 @@ templates:
     margins: {}                 # replaces the document margins for this template
     gap: 2.5                    # replaces defaults.gap for this template
     vars: {}                    # variables for this template; override the document's
+    numbering: {skip: true}     # style | skip | hidden; no start on a template
 
 pages:
   - front                       # a template name
@@ -59,6 +61,7 @@ pages:
   - {template: daily, each: {weekday: [MON, TUE]}}  # …once per value
   - {template: daily, as: date, dates: {start: 2027-02, for: 1 month}}  # …once per date
   - {template: daily, vars: {weekday: SUN}}         # …with a declared variable set
+  - {template: notes, numbering: {start: 1, style: lower-roman}}  # …renumbered
 ```
 
 ## Top level
@@ -73,6 +76,7 @@ pages:
 | `dots` | mapping | | accepted at top level as an alias for `grid.dots` |
 | `defaults.gap` | length | module grid | |
 | `vars` | mapping | `{}` | declared variables and their defaults; see [variables](booklets.md#variables) |
+| `numbering` | mapping | `{}` | how `${page}` counts; see [page numbering](booklets.md#page-numbering) |
 | `theme` | mapping | | deep-merged over the defaults |
 | `decorations` | list | `[]` | |
 | `templates` | mapping | `{}` | |
@@ -105,7 +109,8 @@ expands it to `N` pages named `<name>-01` … `<name>-NN`
 (`as: <name>` also sets that variable to `1` … `N`), and
 `each: {<name>: [values…]}` to one page per value, and `dates:` with `as:`
 to one page per [date](booklets.md#stepping-through-dates), named the same way. A
-page entry's `vars:` sets declared variables for the pages it produces.
+page entry's `vars:` sets declared variables for the pages it produces,
+and its `numbering:` renumbers them (a `start` restarts at each repetition).
 Without `pages`, every template renders once in declaration order. Every
 template is checked, used or not, so a broken one fails the build.
 

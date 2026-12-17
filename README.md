@@ -165,7 +165,10 @@ and offset by days, weeks or months; `dates:` steps through them:
 on double-sided sheets twice the page width, ready to fold into signatures
 and sew; the default, `sequential`, is the pages in order.
 `${page}`, `${pages}`, `${document}` and `${booklet}` are built in; `page`
-counts within whatever is being built, the document or the booklet. A
+counts within whatever is being built, the document or the booklet.
+`numbering: {start: 1, style: lower-roman}` on a booklet, an entry or a
+template restarts or restyles that count, and `skip: true` / `hidden: true`
+leave a cover out of it or count a page without printing its number. A
 variable a document does not declare is an error. `build` and `watch` always
 build booklets, so a project with one needs Inkscape and Ghostscript; it
 warns when a recto lands on a verso position or page sizes differ (bound in
