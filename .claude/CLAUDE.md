@@ -13,9 +13,19 @@ built as PDF.
 Setup and the entry point live in `pyproject.toml` — **there is no Makefile.**
 
 ```sh
-poetry install                  # or: python3 -m venv .venv && .venv/bin/pip install -e .
+poetry install                  # or: python3 -m venv .venv && .venv/bin/pip install -e . pytest
 .venv/bin/python tools/dev.py smoke     # build the example + tests + check + pdf size
+.venv/bin/python tools/dev.py test -k booklet   # pytest; extra arguments pass through
 ```
+
+Tests are pytest, one file per area under `tests/` (`test_layout.py`,
+`test_booklets.py`, …). Shared fixtures (`ctx`, `make_context`, `scaffold`,
+`booklet_project`) are in `tests/conftest.py`; constants and plain helpers
+(`EXAMPLE`, `close`, `raises`, `requires_pdf_tools`) in `tests/support.py`.
+Use `tmp_path`, `monkeypatch` and `capsys` rather than hand-rolled
+equivalents. Tests that need Inkscape and Ghostscript are marked
+`@requires_pdf_tools` and skip without them; the `tests` workflow installs
+both, so they run in CI.
 
 `poetry.toml` pins the virtualenv to `./.venv`. Don't remove it — the run
 skill's documented paths and the permission allowlist assume `.venv/bin/`.

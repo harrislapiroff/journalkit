@@ -29,6 +29,8 @@ Homepage = "https://github.com/harrislapiroff/journalkit"
 journalkit = "journalkit.cli:main"
 
 [dependency-groups]
+# `poetry install` includes it; `pip install pytest` by hand.
+test = ["pytest>=8"]
 # `poetry install --with docs`, or `pip install zensical` by hand.
 docs = ["zensical>=0.0.60"]
 # `poetry install --with reqs`: StrictDoc, for requirements/ (see strictdoc_config.py).
@@ -37,6 +39,13 @@ reqs = ["strictdoc>=0.33"]
 [tool.poetry.group.reqs]
 # Heavy and only for working on requirements/: off unless asked for.
 optional = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The checkout, so tests exercise the working tree even where journalkit is
+# not installed (or an older copy is); tests/ for tests/support.py.
+pythonpath = [".", "tests"]
+addopts = ["-ra"]
 
 [build-system]
 requires = ["setuptools>=77"]

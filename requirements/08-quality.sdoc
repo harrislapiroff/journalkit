@@ -15,8 +15,8 @@ UID: JK-QA-001
 STATUS: Active
 TITLE: Test suite
 STATEMENT: >>>
-The repository shall carry an automated test suite, run with
-``tools/dev.py test``.
+The repository shall carry an automated pytest suite under ``tests/``,
+run with ``pytest`` or ``tools/dev.py test``.
 <<<
 
 [REQUIREMENT]

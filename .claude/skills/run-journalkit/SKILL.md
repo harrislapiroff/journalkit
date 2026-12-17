@@ -51,10 +51,10 @@ Or without Poetry:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e .
+.venv/bin/pip install -e . pytest
 ```
 
-Either installs PyYAML and the `journalkit` console script into `.venv/bin/`.
+Either installs PyYAML, pytest and the `journalkit` console script into `.venv/bin/`.
 The editable install is what makes it cwd-independent.
 
 ## Run (agent path)
@@ -100,7 +100,7 @@ custom types.
 | command | what it does |
 |---|---|
 | `tools/dev.py doctor` | venv + console script, then `journalkit doctor` on the example |
-| `tools/dev.py test` | the test suite |
+| `tools/dev.py test [pytest args]` | the test suite (pytest) |
 | `tools/dev.py smoke` | **everything end to end** on `examples/journal` |
 | `tools/dev.py clean` | delete `examples/journal/out` and `dist/` |
 | `tools/dev.py reqs [--untested] [--diff REV]` | validate + export `requirements/` with StrictDoc; coverage by tests; with `--diff`, what changed since `REV` |
@@ -269,12 +269,14 @@ must agree with `journalkit modules`, `reference/theme.md` with
 ## Test
 
 ```bash
-.venv/bin/python tools/dev.py test
-# → one "ok" line per test, then: all tests passed     (~1s)
+.venv/bin/python tools/dev.py test              # pytest -q over tests/
+.venv/bin/python tools/dev.py test -k landscape  # extra arguments go to pytest
+# → 77 passed in ~1.5s; PDF/booklet tests skip without inkscape + gs
 ```
 
-The suite renders in memory; the only files it writes are scaffolded
-projects in temp dirs. It pins no template coordinates: every geometric
+The suite renders in memory; the only files it writes go to pytest's
+`tmp_path`. One file per area (`tests/test_*.py`); fixtures in
+`tests/conftest.py`, helpers in `tests/support.py`. It pins no template coordinates: every geometric
 assertion derives its figures from the document, so redesigning the example
 does not break the tests.
 
