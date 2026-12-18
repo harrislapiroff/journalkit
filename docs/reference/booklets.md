@@ -257,12 +257,13 @@ exactly `${date}` passes the date itself (to [`month_grid`](modules.md#month_gri
 
 `-` drops a number's padding; `^` writes a name in capitals (`%^a` →
 `SUN`). Any other text is kept as it is: `${date:%a %-d}` is `Sun 3`. A spec
-with no `%` formats the `YYYY-MM-DD` text like any string (`${date:>12}`).
+with no directive formats the `YYYY-MM-DD` text like any string
+(`${date:>12}`; `${date:%>12}` pads with `%`).
 
 Weekday and month names are **English only**, whatever the locale of the
 machine that builds, so a page prints the same everywhere. For other
-languages, supply the names with `each`. An unknown directive, or a `%`
-spec on a value that is not a date, is an error.
+languages, supply the names with `each`. An unknown directive, or a
+directive on a value that is not a date, is an error.
 
 ### Offsets
 
@@ -291,8 +292,9 @@ there are. Every date is counted from `start`, so monthly steps from the
 may refer to a value set around the entry — an enclosing sequence's date,
 or a booklet `vars:` value — so a run of days can start from its week.
 In a document's `pages` list they see the document's own values, and the
-dates are fixed when the document loads, so a booklet that sets a variable
-they read is an error; step through the dates in the booklet instead.
+dates are fixed when the document loads, so a booklet that sets the
+entry's date variable, or a variable its dates read, for those pages is an
+error; step through the dates in the booklet instead.
 A run of days starting from its week:
 
 ```yaml

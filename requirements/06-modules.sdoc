@@ -160,7 +160,9 @@ every slot. ``weeks`` shall default to the number of weeks the month spans,
 and a smaller ``weeks`` shall be an error. ``week_start: sunday`` shall put
 Sunday in the first column and default ``headers`` to ``SUN`` … ``SAT``;
 ``monday`` is the default. A dated grid shall need seven ``headers``; an
-unknown ``week_start`` shall be an error, and dates wider than their slot a
+unknown ``week_start`` shall be an error, as shall a header that names a
+weekday (by its first two letters, ``SU``, ``MO`` …) other than the one its
+column's dates fall on, and dates wider than their slot a
 warning. Without ``month`` (or with an empty one) the grid shall be blank,
 as JK-MOD-017 describes.
 <<<

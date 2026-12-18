@@ -182,6 +182,17 @@ _DIRECTIVES = {
     "w": lambda d: (d.isoweekday() % 7, 0),
 }
 _DIRECTIVE = re.compile(r"%([-^]*)(.)")
+_KNOWN = re.compile("%[-^]*[" + "".join(_DIRECTIVES) + "]")
+
+
+def has_directive(spec: str) -> bool:
+    """Whether ``spec`` holds a date directive, rather than ``%`` as a fill.
+
+    ``%>9`` pads with percent signs; ``%a`` is a weekday. A Python format
+    specification can never put a letter straight after its fill, so the two
+    can't be confused.
+    """
+    return bool(_KNOWN.search(spec))
 
 
 def format_date(date: _dt.date, spec: str) -> str:
@@ -192,13 +203,19 @@ def format_date(date: _dt.date, spec: str) -> str:
     the day of the year, ``%V``/``%G`` the ISO week and its year, ``%u``/``%w``
     the weekday as a number (1 = Monday / 0 = Sunday), and ``%%`` a percent
     sign. ``-`` drops a number's padding (``%-d``); ``^`` writes a name in
-    capitals (``%^a`` → ``MON``). A spec with no ``%`` is a format
-    specification for the ISO text, as for a string (``${date:>12}``).
+    capitals (``%^a`` → ``MON``). A spec with no directive is a format
+    specification for the ISO text, as for a string: ``${date:>12}``, or
+    ``${date:%>12}`` with ``%`` as the fill.
     """
     if not spec:
         return date.isoformat()
-    if "%" not in spec:
-        return format(date.isoformat(), spec)
+    if not has_directive(spec):
+        try:
+            return format(date.isoformat(), spec)
+        except ValueError:
+            if "%" not in spec:
+                raise
+            # Not a format specification either: report the directive.
 
     def replace(match):
         flags, code = match.groups()

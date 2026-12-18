@@ -8,6 +8,7 @@ from journalkit import booklet as jk_booklet
 from journalkit import spec
 from journalkit.geometry import Rect
 from journalkit.modules import build
+from journalkit.modules.calendars import DAYS
 from journalkit.render import Renderer
 from journalkit.svg import Canvas
 from journalkit.variables import references, substitute
@@ -48,6 +49,8 @@ def test_date_formatting():
     }
     for written, expected in cases.items():
         assert substitute(written, values) == expected, (written, substitute(written, values))
+    assert substitute("${d:%>12}", values) == "%%2027-01-03", "% as a fill"
+    assert substitute("${s:%>5}", values) == "%%MON"
     raises(lambda: substitute("${d:%Q}", values), "%Q")
     raises(lambda: substitute("${s:%a}", values), "'s'", "date")
 
@@ -180,7 +183,9 @@ pages: [{template: t, as: date, repeat: 2, dates: {start: "${first}"}}]
     path.write_text("vars: {first: 2027-03-01}\npages: [run]")
     raises(lambda: jk_booklet.load(path), "first", "run")
     path.write_text("vars: {date: 2027-03-01}\npages: [run]")
-    jk_booklet.load(path)
+    raises(lambda: jk_booklet.load(path), "date", "run")
+    path.write_text("vars: {date: 2027-03-01}\npages: [run/t]")
+    jk_booklet.load(path)   # one template's page, not the document's dated run
 
     # The same when the document's pages entry sets the value itself: a
     # booklet value outranks it, so the dates would still disagree.
@@ -228,10 +233,17 @@ def test_month_grid_prints_a_real_month(ctx):
     assert numbers[0][0] > numbers[1][0], "the 1st is in the last column, the 2nd in the first"
     assert len(rules(draw(month="2027-05", weeks=7))) == 6, "more weeks than needed is fine"
     assert days(draw(month="")) == [], "an empty month is a blank grid"
+    assert days(draw(month="2027-05", headers=list("MTWTFSS"))), "letters are not checked"
+    assert days(draw(month="2027-05", week_start="sunday",
+                     headers=["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY",
+                              "FRIDAY", "SATURDAY"]))
 
     for bad, needle in (({"month": "2027-05", "weeks": 4}, "6 weeks"),
                         ({"month": "2027-05", "headers": ["A"] * 5}, "seven"),
                         ({"week_start": "friday"}, "friday"),
+                        ({"month": "2027-05", "headers": DAYS[-1:] + DAYS[:-1]}, "week_start"),
+                        ({"month": "2027-05", "week_start": "sunday", "headers": DAYS},
+                         "week_start"),
                         ({"month": "May"}, "May")):
         raises(lambda: draw(**bad), needle)
 

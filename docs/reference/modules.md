@@ -190,7 +190,10 @@ side.
 date right-aligned in its slot, whatever the `number` style; dots keep clear
 of every slot that holds a date. `weeks` then defaults to the weeks the month
 spans (four to six); a smaller `weeks` is an error, a larger one adds blank
-weeks. A dated grid needs seven `headers`.
+weeks. A dated grid needs seven `headers`. The dates follow `week_start`,
+not the headers, so a header naming another weekday than its column's dates
+(`SUN` over Monday's) is an error: set `week_start: sunday` for a
+Sunday-first grid.
 
 ```yaml
 vars: {month: ""}                  # blank when built alone; a booklet supplies it

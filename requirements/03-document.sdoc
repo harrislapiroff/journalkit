@@ -568,8 +568,9 @@ UID: JK-DOC-091
 STATUS: Active
 TITLE: Formatting dates
 STATEMENT: >>>
-``${name:spec}`` with a date value and a ``spec`` containing ``%`` shall
-write the date with these directives: ``%a`` and ``%A`` (weekday name,
+``${name:spec}`` with a date value and a ``spec`` containing a directive
+(``%`` followed, after any flags, by one of the letters below) shall write
+the date with these directives: ``%a`` and ``%A`` (weekday name,
 abbreviated and full), ``%b`` and ``%B`` (month name, abbreviated and full),
 ``%d``, ``%m``, ``%y`` and ``%Y`` (zero-padded day, month, two- and
 four-digit year), ``%e`` (day padded with a space), ``%j`` (day of the year),
@@ -577,8 +578,10 @@ four-digit year), ``%e`` (day padded with a space), ``%j`` (day of the year),
 1 = Monday) and ``%w`` (weekday, 0 = Sunday), and ``%%``. The flag ``-``
 shall drop a number's padding (``%-d``) and ``^`` shall write a name in
 capitals (``%^a``). Weekday and month names shall be English whatever the
-locale of the machine building. An unknown directive, or a ``%``
-specification applied to a string, shall be an error naming the variable.
+locale of the machine building. A ``spec`` with no directive shall format
+the ``YYYY-MM-DD`` text as for a string, so ``%`` may still be a fill
+character (``${date:%>12}``). An unknown directive, or a directive applied
+to a value that is not a date, shall be an error naming the variable.
 <<<
 RATIONALE: >>>
 The directives are interpreted by JournalKit rather than the platform's
@@ -627,8 +630,9 @@ so ``for: 1 month`` from the 1st is every day of that month). Each date
 shall be counted from ``start``. ``start`` and ``until`` may be a reference
 to a value set around the entry (``start: ${week}``), so a sequence can
 step from an enclosing sequence's date. In a document's ``pages`` list the
-dates shall be fixed when the document loads, so a booklet setting a
-variable they were worked out from shall be an error naming it. ``dates``
+dates shall be fixed when the document loads, so a booklet setting the
+entry's date variable, or a variable its dates were worked out from, for
+those pages shall be an error naming it. ``dates``
 without ``as``, with
 ``each``, with none or more than one of ``repeat``, ``until`` and ``for``,
 or with an unknown key shall be an error. The variable shall follow

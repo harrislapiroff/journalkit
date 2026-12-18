@@ -73,6 +73,17 @@ class MonthGrid(Module):
             if columns != 7:
                 raise ValueError("month_grid: a dated month needs seven headers, got %d"
                                  % columns)
+            # The dates follow week_start; headers only label the columns. A
+            # header that names another weekday would put dates under it.
+            order = DAYS if week_start == "monday" else DAYS[-1:] + DAYS[:-1]
+            for column, (name, expected) in enumerate(zip(headers, order)):
+                named = str(name).strip().upper()[:2]
+                known = [day for day in DAYS if day.startswith(named)]
+                if len(named) == 2 and len(known) == 1 and known[0] != expected:
+                    raise ValueError(
+                        "month_grid: column %d is headed %r, but with week_start: %s its "
+                        "dates fall on %s; set week_start to match the headers"
+                        % (column + 1, name, week_start, expected))
             first = calendar.Calendar(0 if week_start == "monday" else 6)
             rows = first.monthdayscalendar(*month)
             numbers = {(w, c): day for w, row in enumerate(rows)

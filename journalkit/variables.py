@@ -90,10 +90,14 @@ def _format(name: str, spec: str, offset, variables: dict, text: str) -> str:
     try:
         if dates.is_date(value):
             return dates.format_date(value, spec)
-        if "%" in spec and not isinstance(value, (int, float)):
-            raise ValueError("%%-directives format dates, and variable %r is %r; declare "
-                             "its default as a date (e.g. 2027-01-04)" % (name, value))
-        return format(value, spec)
+        try:
+            return format(value, spec)
+        except (ValueError, TypeError):
+            if dates.has_directive(spec):
+                raise ValueError("%%-directives format dates, and variable %r is %r; "
+                                 "declare its default as a date (e.g. 2027-01-04)"
+                                 % (name, value)) from None
+            raise
     except (ValueError, TypeError) as exc:
         raise ValueError("cannot format ${%s:%s} with %r: %s" % (name, spec, value, exc)) from None
 

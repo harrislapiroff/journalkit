@@ -293,7 +293,11 @@ def load(path: str | Path, project: Project | None = None) -> Document:
                 raise ValueError("%s sets undeclared variable %r (declared: %s)"
                                  % (label, name, ", ".join(sorted(values)) or "none"))
 
-        dates_from = frozenset(references(entry.get("dates")))
+        # A dated entry's dates are fixed here, so a booklet may change neither
+        # the values they were worked out from nor the dates themselves.
+        dates_from = frozenset()
+        if "dates" in entry:
+            dates_from = frozenset(references(entry["dates"]) | set(loops[0]))
         count = len(loops)
         for index, loop in enumerate(loops):
             name = merged.get("name") or template_name or "page"
