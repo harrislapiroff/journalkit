@@ -3,7 +3,7 @@
 A **booklet** is a YAML file in a project's `booklets/` directory that
 collates pages from the project's documents into one PDF, in the order they
 are bound: page after page, or imposed on folded, double-sided sheets. **Variables** put values that depend on where a page
-is printed (its page number, its place in a repeat) into its text. For a
+is printed (its page number, its place in a repeat, its date) into its text. For a
 worked example, see the [booklets guide](../guide/booklets.md).
 
 ## Booklet file
@@ -54,6 +54,7 @@ An entry is a string or a mapping with exactly one of `document` or
 | `repeat` | positive integer | place the entry `N` times in succession; default 1 |
 | `as` | name | with `repeat`: set that variable to `1` … `N` |
 | `each` | mapping | instead of `repeat`: `{name: [values…]}`, once per value; several names step together and their lists must be the same length |
+| `dates` | mapping | with `as`: once per date, the variable set to each; see [dates](#dates) |
 | `vars` | mapping | values for the pages this entry places |
 
 The string `daily` is `{document: daily}`, and `daily/front` is
@@ -76,7 +77,8 @@ position, when
 * a page's size differs from the booklet's first page — the PDF then
   carries pages of different sizes, and how they print is up to the print
   dialog (bound in signatures, this is an error instead);
-* a variable is set but no page in the booklet declares it.
+* a variable is set but no page in the booklet declares it, and no
+  `dates:` in the booklet reads it.
 
 Pages that warn are still placed. `--strict` makes any warning fatal.
 
@@ -84,7 +86,7 @@ Pages that warn are still placed. `--strict` makes any warning fatal.
 
 A reference to a document or template that does not exist, a `repeat` that
 is not a positive integer, `each` with lists of different lengths or
-combined with `repeat`, an unknown key, a PDF or proof that would overwrite
+combined with `repeat`, a malformed `dates`, an unknown key, a PDF or proof that would overwrite
 another's (a document's, a booklet's or a proof's), and an invalid `binding`
 are errors naming the booklet and
 the offending value. Names are compared without case, as macOS and Windows
@@ -170,6 +172,8 @@ the text it will actually draw.
 |---|---|
 | `${page}` | the value |
 | `${page:02d}`, `${weekday:>9}` | the value formatted with a [Python format specification](https://docs.python.org/3/library/string.html#formatspec) |
+| `${date:%a %-d}` | a date, [formatted](#formatting) |
+| `${date+6}`, `${page-1:02d}` | the value [offset](#offsets) first |
 | `$${page}` | the literal text `${page}` |
 
 A string that is exactly one reference with no format, such as
@@ -221,13 +225,93 @@ declares that variable. From lowest to highest precedence:
 
 1. the document's `vars`;
 2. the template's `vars`;
-3. the document's `pages` entry (`vars`, `as`, `each`);
+3. the document's `pages` entry (`vars`, `as`, `each`, `dates`);
 4. the booklet's `vars`;
 5. booklet entries and sequences, outermost to innermost (`vars`, then
-   `as`/`each`).
+   `as`/`each`/`dates`).
 
 Built-in variables cannot be overridden.
 
+## Dates
+
+A variable's value may be a date, written as a YAML date: `2027-01-04`.
+Declare a date variable with a date as its default, so the page still builds
+on its own; `${date}` alone prints `2027-01-04`, and a string that is
+exactly `${date}` passes the date itself (to [`month_grid`](modules.md#month_grid)'s
+`month`, for instance). A date and time is an error.
+
+### Formatting
+
+`${name:spec}` with a `%` in `spec` writes a date:
+
+| directive | gives, for Sunday 3 January 2027 |
+|---|---|
+| `%a`, `%A` | `Sun`, `Sunday` |
+| `%b`, `%B` | `Jan`, `January` |
+| `%d`, `%-d`, `%e` | `03`, `3`, ` 3` |
+| `%m`, `%-m` | `01`, `1` |
+| `%y`, `%Y` | `27`, `2027` |
+| `%j` | `003` (day of the year) |
+| `%V`, `%G` | `53`, `2026` (ISO 8601 week and its year) |
+| `%u`, `%w` | `7`, `0` (weekday, Monday = 1 / Sunday = 0) |
+| `%%` | `%` |
+
+`-` drops a number's padding; `^` writes a name in capitals (`%^a` →
+`SUN`). Any other text is kept as it is: `${date:%a %-d}` is `Sun 3`. A spec
+with no directive formats the `YYYY-MM-DD` text like any string
+(`${date:>12}`; `${date:%>12}` pads with `%`).
+
+Weekday and month names are **English only**, whatever the locale of the
+machine that builds, so a page prints the same everywhere. For other
+languages, supply the names with `each`. An unknown directive, a `%` with
+no directive after it (write `%%` for a percent sign), or a directive on a
+value that is not a date, is an error.
+
+### Offsets
+
+`${name+N}` and `${name-N}` move a value before it is formatted. On a date
+`N` counts days, or weeks or months with a unit: `${week+6:%-d %b}`,
+`${date-1w}`, `${month+1 month:%B}` (`d`, `w`, `m`, or the words, singular or
+plural). A month later is the same day of the month, or the last day of a
+shorter month. On a whole number `N` is simply added: `${n+1}`. One offset
+per reference.
+
+### Stepping through dates
+
+An entry — in a booklet, or in a document's `pages` list — with `dates:`
+and `as: <name>` is placed once per date, with `<name>` set to each:
+
+| key | | |
+|---|---|---|
+| `start` | date, `YYYY-MM` or `${…}` | the first date; `YYYY-MM` is the 1st of the month. Required |
+| `step` | length of time | between dates: `day` (default), `week`, `month`, `2 days`, `3 months`, or a number of days |
+| `until` | date or `${…}` | the last date, included if a step lands on it |
+| `for` | length of time | how long from `start`, excluded at its end: `for: 1 month` from the 1st is every day of the month |
+
+Exactly one of the entry's `repeat`, `until` and `for` says how many dates
+there are. Every date is counted from `start`, so monthly steps from the
+31st land on each month's last day rather than drifting. `start` and `until`
+may refer to a value set around the entry — an enclosing sequence's date,
+or a booklet `vars:` value — so a run of days can start from its week.
+In a document's `pages` list they see the document's own values, and the
+dates are fixed when the document loads, so a booklet that sets the
+entry's date variable, or a variable its dates read, for those pages is an
+error; step through the dates in the booklet instead.
+A run of days starting from its week:
+
+```yaml
+pages:
+  - sequence:
+      - weekly
+      - {sequence: [daily], repeat: 7, as: day, dates: {start: "${week}"}}
+    as: week
+    dates: {start: 2027-01-04, step: week, for: 12 months}
+```
+
+`dates` without `as`, with `each`, with none or several of `repeat`,
+`until` and `for`, with `until` before `start`, or with an unknown key is
+an error. In a document, the pages are named as for `repeat`.
+
 ## Requirements
 
-Booklets are specified as [JK-DOC-060 to JK-DOC-066](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-060), binding as [JK-DOC-080 to JK-DOC-088](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-080), and variables as [JK-DOC-070 to JK-DOC-076](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-070); building them as [JK-CLI-016](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/02-cli.sdoc.html#JK-CLI-016).
+Booklets are specified as [JK-DOC-060 to JK-DOC-066](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-060), binding as [JK-DOC-080 to JK-DOC-088](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-080), variables as [JK-DOC-070 to JK-DOC-076](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-070), and dates as [JK-DOC-090 to JK-DOC-093](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-090); building them as [JK-CLI-016](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/02-cli.sdoc.html#JK-CLI-016).

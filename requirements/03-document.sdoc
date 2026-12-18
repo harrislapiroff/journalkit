@@ -486,7 +486,8 @@ pages whose document or template declares that variable. The value nearest
 the page shall win, in this order from lowest to highest: document default,
 template default, document page entry, booklet ``vars:``, then booklet
 entries and sequences from outermost to innermost. A booklet value that no
-page in the booklet declares shall be a warning naming it.
+page in the booklet declares, and no ``dates:`` in the booklet reads, shall
+be a warning naming it.
 <<<
 RATIONALE: >>>
 One booklet may mix documents that declare different variables, so a value
@@ -530,6 +531,122 @@ RATIONALE: >>>
 Month names, weekday names and the like are values, not counts; without
 this they would need one entry per value.
 <<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Dates
+
+[TEXT]
+STATEMENT: >>>
+Dates are variable values, so a dated planner is an undated one with its
+dates filled in: a template declares a date with a default, and a booklet
+or a document's ``pages`` list steps it from page to page.
+<<<
+
+[REQUIREMENT]
+UID: JK-DOC-090
+STATUS: Active
+TITLE: Date values
+STATEMENT: >>>
+A variable's value, wherever one is declared or set (JK-DOC-072, JK-DOC-074,
+JK-DOC-076), may be a date, written as a YAML date (``2027-01-04``). A
+reference to a date with no format specification shall write it as
+``YYYY-MM-DD`` in text, and a string that is exactly one such reference
+shall take the date itself as its value. A date and time shall be an error
+naming the variable.
+<<<
+RATIONALE: >>>
+A template that uses a date declares a date as its default, so it still
+builds on its own, as every page must.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-072
+
+[REQUIREMENT]
+UID: JK-DOC-091
+STATUS: Active
+TITLE: Formatting dates
+STATEMENT: >>>
+``${name:spec}`` with a date value and a ``spec`` containing a directive
+(``%`` followed, after any flags, by one of the letters below) shall write
+the date with these directives: ``%a`` and ``%A`` (weekday name,
+abbreviated and full), ``%b`` and ``%B`` (month name, abbreviated and full),
+``%d``, ``%m``, ``%y`` and ``%Y`` (zero-padded day, month, two- and
+four-digit year), ``%e`` (day padded with a space), ``%j`` (day of the year),
+``%V`` and ``%G`` (ISO 8601 week number and its year), ``%u`` (weekday,
+1 = Monday) and ``%w`` (weekday, 0 = Sunday), and ``%%``. The flag ``-``
+shall drop a number's padding (``%-d``) and ``^`` shall write a name in
+capitals (``%^a``). Weekday and month names shall be English whatever the
+locale of the machine building. A ``spec`` with no directive shall format
+the ``YYYY-MM-DD`` text as for a string, so ``%`` may still be a fill
+character (``${date:%>12}``). An unknown directive, a ``%`` with no
+directive after it, or a directive applied to a value that is not a date,
+shall be an error naming the variable.
+<<<
+RATIONALE: >>>
+The directives are interpreted by JournalKit rather than the platform's
+``strftime``, so the same page prints the same everywhere. Names in other
+languages can still be supplied with ``each`` (JK-DOC-076).
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-070
+
+[REQUIREMENT]
+UID: JK-DOC-092
+STATUS: Active
+TITLE: Offsets
+STATEMENT: >>>
+A reference may add or subtract a whole number before formatting:
+``${name+N}`` or ``${name-N}``. On a date, ``N`` shall count days, or weeks
+or months with a unit (``${date+1w}``, ``${date-2 months}``; ``d``/``day``,
+``w``/``week``, ``m``/``month``, singular or plural); on a whole number it
+shall be added as it stands. A month later shall be the same day of the
+month, or the month's last day when that is shorter. An offset on any other
+value, or a unit on a whole number, shall be an error naming the variable.
+<<<
+RATIONALE: >>>
+A weekly page shows seven dates from the one date it is given, and a
+monthly page the month after it.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-070
+
+[REQUIREMENT]
+UID: JK-DOC-093
+STATUS: Active
+TITLE: Date sequences
+STATEMENT: >>>
+An entry in a document's ``pages`` list or in a booklet may give
+``dates: {start, step, until, for}`` with ``as: <name>`` to place what it
+refers to once per date, with ``<name>`` set to that date. ``start`` shall be
+a date or ``YYYY-MM`` (the first of that month); ``step`` a length of time —
+``day`` (the default), ``week``, ``month`` or a count of them, ``2 days`` —
+and the number of dates shall be given by exactly one of the entry's
+``repeat``, ``dates.until`` (the last date, included when a step lands on
+it) or ``dates.for`` (a length of time from ``start``, excluded at its end,
+so ``for: 1 month`` from the 1st is every day of that month). Each date
+shall be counted from ``start``. ``start`` and ``until`` may be a reference
+to a value set around the entry (``start: ${week}``), so a sequence can
+step from an enclosing sequence's date. In a document's ``pages`` list the
+dates shall be fixed when the document loads, so a booklet setting the
+entry's date variable, or a variable its dates were worked out from, for
+those pages shall be an error naming it. ``dates``
+without ``as``, with
+``each``, with none or more than one of ``repeat``, ``until`` and ``for``,
+or with an unknown key shall be an error. The variable shall follow
+JK-DOC-073 and JK-DOC-074 like any other value the entry sets.
+<<<
+RATIONALE: >>>
+Dates, unlike weekday names, are different every time, so they cannot be
+listed once and repeated; a start and a step describe a year of them.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: JK-DOC-075
 
 [[/SECTION]]
 

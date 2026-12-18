@@ -134,8 +134,8 @@ def test_booklet_rejects_malformed_entries(booklet_project):
     for bad, needle in (("pages: [empty]", "no pages"),
                         ("pages: [{document: daily, template: [x]}]", "template must be a name"),
                         ("pages: [daily/]", "no template ''"),
-                        ("pages: [{document: daily, each: {day: [[1, 2]]}}]", "string or a number"),
-                        ("pages: [{document: daily, each: {day: [null]}}]", "string or a number")):
+                        ("pages: [{document: daily, each: {day: [[1, 2]]}}]", "a number or a date"),
+                        ("pages: [{document: daily, each: {day: [null]}}]", "a number or a date")):
         path.write_text(bad)
         raises(lambda: jk_booklet.load(path), needle)
     path.write_text("booklet: same\npages: [daily]")

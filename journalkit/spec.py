@@ -122,6 +122,9 @@ class PageSpec:
     vars: dict = field(default_factory=dict)
     #: The template this page was made from, if any.
     template: str | None = None
+    #: Variables a ``dates:`` entry read to make this page's dates. They are
+    #: fixed when the document loads, so a booklet may not set them.
+    dates_from: frozenset = frozenset()
 
 
 @dataclass
@@ -279,24 +282,30 @@ def load(path: str | Path, project: Project | None = None) -> Document:
             template = templates[template_name] or {}
         merged = {k: v for k, v in template.items() if k != "vars"}
         merged.update({k: v for k, v in entry.items()
-                       if k not in ("repeat", "template", "vars", "as", "each")})
+                       if k not in ("repeat", "template", "vars", "as", "each", "dates")})
 
         label = "%s: page %s" % (where, merged.get("name") or template_name or "page")
         values = template_vars(template_name) if template_name else dict(document_vars)
         entry_vars = declared(entry.get("vars"), label + ": vars")
-        loops = iterations(entry, label)
+        loops = iterations(entry, label, {**values, **entry_vars})
         for name in set(entry_vars) | set(loops[0]):
             if name not in values:
                 raise ValueError("%s sets undeclared variable %r (declared: %s)"
                                  % (label, name, ", ".join(sorted(values)) or "none"))
 
+        # A dated entry's dates are fixed here, so a booklet may change neither
+        # the values they were worked out from nor the dates themselves.
+        dates_from = frozenset()
+        if "dates" in entry:
+            dates_from = frozenset(references(entry["dates"]) | set(loops[0]))
         count = len(loops)
         for index, loop in enumerate(loops):
             name = merged.get("name") or template_name or "page"
             if count > 1:
                 name = "%s-%02d" % (name, index + 1)
-            pages.append(make_page(name, template_name, merged,
-                                   {**values, **entry_vars, **loop}))
+            page = make_page(name, template_name, merged, {**values, **entry_vars, **loop})
+            page.dates_from = dates_from
+            pages.append(page)
 
     return Document(
         name=data.get("document", {}).get("name", path.stem) if isinstance(data.get("document"), dict)

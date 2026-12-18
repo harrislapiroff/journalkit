@@ -126,6 +126,57 @@ values for the variables it declares; a value that no page in the booklet
 declares is reported as a warning, since it is most likely a typo. Using a
 variable that the document does not declare is an error.
 
+## Date the pages
+
+For a dated planner, make the value a date. Declare it with a date as its
+default, so the document still builds on its own, and format it where it is
+printed:
+
+```yaml
+# templates/daily.yaml
+vars:
+  date: 2027-01-04                 # a YAML date; what a standalone build prints
+
+templates:
+  daily-front:
+    content:
+      - {type: box, height: 6, label: "${date:%^A %-d %B}"}   # MONDAY 4 JANUARY
+```
+
+`%a`/`%A` are the weekday, `%b`/`%B` the month, `%-d` the day without a
+leading zero, `%V` the ISO week; `^` writes a name in capitals. The full list
+is in the [reference](../reference/booklets.md#dates).
+
+Then step through dates with `dates:`, naming the variable with `as:`.
+A `start` and a `step` (a day unless you say otherwise) describe them, and
+one of `repeat`, `until` or `for` says how many:
+
+```yaml
+pages:
+  - sequence:
+      - weekly
+      - sequence: [daily/daily-front, daily/daily-back]
+        repeat: 7
+        as: date
+        dates: {start: "${week}"}            # the week's own Monday onwards
+    as: week
+    dates: {start: 2027-01-04, step: week, until: 2027-12-27}
+```
+
+The inner sequence starts from the outer one's date, so each week's days
+follow on from its Monday; a weekly page can show its range with an offset,
+`"${week:%-d %b} – ${week+6:%-d %b}"`. `for: 1 month` from the first of a
+month places a page for every day of it, however long the month is:
+
+```yaml
+  - {document: daily, as: date, dates: {start: 2027-02, for: 1 month}}
+```
+
+A `month_grid` given `month: ${month}` prints that month's dates in their
+slots, starting on the right weekday; with an empty default for `month` the
+same template still builds as a blank, undated grid. Weekday and month names
+are English.
+
 ## Bind it in signatures
 
 To print the book yourself and sew it, have JournalKit impose the pages on
