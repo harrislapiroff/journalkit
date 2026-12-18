@@ -43,8 +43,8 @@ def test_document_page_numbering(tmp_path):
              for p in document.pages]
     # The cover is skipped: not counted, no number, and the document's
     # start (3) goes to the first page that is. The blank page counts,
-    # and a restart applies to every repetition of its entry.
-    assert texts == ["[/6]", "[iii/6]", "[iv/6]", "[]", "[1/6]", "[AA/6]", "[AA/6]"]
+    # and a repeated entry restarts once, then counts on.
+    assert texts == ["[/6]", "[iii/6]", "[iv/6]", "[]", "[1/6]", "[AA/6]", "[AB/6]"]
     assert len(renderer.render_all()) == 7
 
     for bad, needle in (
@@ -83,8 +83,9 @@ pages:
         "pages: [front, back]", "numbering: {start: 40}\npages: [front, back]"))
     book = jk_booklet.load(path)
     numbers, total = book.numbers()
-    # The inner entry's restart wins over the sequence's, at the same page.
-    assert numbers == ["", "i", "ii", "iii", "i", "ii", "iii", "", ""]
+    # The inner entry's restart wins over the sequence's, at the same page,
+    # and neither restarts again when the sequence repeats.
+    assert numbers == ["", "i", "ii", "iii", "iv", "v", "vi", "", ""]
     assert total == 8, "skipped pages are not counted; hidden ones are"
     texts = dict(jk_booklet.render(book))
     assert len(texts) == 9 and "002-daily-front" in texts, "positions ignore numbering"

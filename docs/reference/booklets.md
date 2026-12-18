@@ -59,7 +59,7 @@ An entry is a string or a mapping with exactly one of `document` or
 | `each` | mapping | instead of `repeat`: `{name: [values…]}`, once per value; several names step together and their lists must be the same length |
 | `dates` | mapping | with `as`: once per date, the variable set to each; see [dates](#dates) |
 | `vars` | mapping | values for the pages this entry places |
-| `numbering` | mapping | numbering for the pages this entry places; a `start` restarts at each repetition |
+| `numbering` | mapping | numbering for the pages this entry places; a `start` restarts once, at its first page, however often it repeats |
 
 The string `daily` is `{document: daily}`, and `daily/front` is
 `{document: daily, template: front}`. A whole document is placed in its own
@@ -340,9 +340,7 @@ pages:
   - {document: covers, template: front, numbering: {skip: true}}
   - {document: intro, numbering: {style: lower-roman}}    # i, ii, iii …
   - {document: daily, numbering: {start: 1}}               # back to 1
-  - sequence: [weekly, daily]
-    each: {month: [JAN, FEB, MAR]}
-    numbering: {start: 1}                   # restarts for each month
+  - {document: appendix, numbering: {style: upper-alpha, start: 1}}  # A, B, C …
 ```
 
 **What travels with a page.** `style`, `skip` and `hidden` describe a
@@ -354,9 +352,12 @@ sequences from outermost to innermost.
 
 **What doesn't.** `start` restarts the count of the output being built, so
 it isn't accepted on a template. A document's `start`s number the document
-built on its own; in a booklet only the booklet's own apply. An entry that
-repeats restarts at each repetition; when several restarts land on one
-page, the one nearest the page wins.
+built on its own; in a booklet only the booklet's own apply. A restart
+happens once, at the first page its entry places, however often the entry
+or a sequence around it repeats: `{document: daily, repeat: 7, numbering: {start: 1}}` starts at 1
+and counts on through all seven copies. To restart for each section, give each section
+its own entry. When several restarts land on one page, the one nearest the
+page wins.
 
 **Empty numbers.** On a skipped or hidden page `${page}` is empty under any
 format, so `${page:02d}` prints nothing rather than failing. An arabic

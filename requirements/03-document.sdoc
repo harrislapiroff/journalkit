@@ -711,14 +711,18 @@ TITLE: Restarting the count
 STATEMENT: >>>
 ``start: N`` (a whole number, 0 or more) shall set the number of the next
 counted page, from the first page that the document or booklet, or that
-entry or sequence, places. An entry that repeats shall restart at each
-repetition. When several restarts fall on one page, the one nearest the
+entry or sequence, places. An entry shall restart once, at the first page
+it places, and count on through the rest, however often it or a sequence
+containing it repeats.
+When several restarts fall on one page, the one nearest the
 page shall win. A document's restarts shall number only the document built
 on its own; in a booklet, only the booklet's own restarts shall apply.
 <<<
 RATIONALE: >>>
 A booklet that continues an earlier volume starts at another number, and
-one numbered by section restarts at each. A restart belongs to the output
+one numbered by section restarts at each. A repeated entry is one run of
+pages, so it is counted as one; restarting at every repetition would print
+the same number on a repeated page. A restart belongs to the output
 being built, as ``page`` does, so a document's own numbering never
 reappears halfway through a booklet.
 <<<

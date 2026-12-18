@@ -236,6 +236,9 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
     placements: list[Placement] = []
     set_names: set[str] = set()
     read_names: set[str] = set()    # what dates: in the booklet itself use
+    # Entries (by their place in the file) whose restart has been applied:
+    # one inside a repeated sequence is placed again, but restarts once.
+    restarted: set[str] = set()
 
     def expand(entry, scope: dict, numbered: dict, label: str) -> None:
         entry = _split(entry)
@@ -283,9 +286,9 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
                                     ", ".join(map(str, doc.templates)) or "none"))
 
         overrides = {**numbered, **jk_numbering.page_keys(numbering)}
+        first = len(placements)
         for loop in loops:
             inner = {**scope, **values, **loop}
-            first = len(placements)
             if "sequence" in entry:
                 for index, child in enumerate(children, start=1):
                     expand(child, inner, overrides, "%s > sequence[%d]" % (label, index))
@@ -301,9 +304,12 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
                     placements.append(Placement(
                         doc, page, {k: v for k, v in inner.items() if k in page.vars},
                         {**page.numbering, **overrides}))
-            # Each repetition restarts the count; an entry nearer the page
-            # has already set its own restart, and that one wins.
-            if "start" in numbering and placements[first].start is None:
+        # The count restarts once, at the entry's first page, however often
+        # it or a sequence around it repeats; an entry nearer that page has
+        # already set its own restart, and that one wins.
+        if "start" in numbering and label not in restarted:
+            restarted.add(label)
+            if placements[first].start is None:
                 placements[first].start = numbering["start"]
 
     top = declared(data.get("vars"), where + ": vars")

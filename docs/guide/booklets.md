@@ -109,8 +109,9 @@ pages:
   - {document: monthly, numbering: {start: 1}}           # 1, 2, 3 …
 ```
 
-`hidden: true` counts a page without printing its number, and a `start` on
-a repeated entry restarts at each repetition — one count per month, say.
+`hidden: true` counts a page without printing its number. A `start`
+restarts the count once, at the first page its entry places, even when the
+entry repeats; to restart for each section, give each its own entry.
 See [page numbering](../reference/booklets.md#page-numbering) for the rest.
 
 ## Fill in values from the booklet

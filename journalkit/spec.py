@@ -327,10 +327,9 @@ def load(path: str | Path, project: Project | None = None) -> Document:
             name = merged.get("name") or template_name or "page"
             if count > 1:
                 name = "%s-%02d" % (name, index + 1)
-            # A restart applies to each repetition, as if the entry were
-            # written out that many times.
+            # The count restarts once, at the entry's first page.
             page = make_page(name, template_name, merged, {**values, **entry_vars, **loop},
-                             numbering, entry_numbering.get("start"))
+                             numbering, entry_numbering.get("start") if index == 0 else None)
             page.dates_from = dates_from
             pages.append(page)
 

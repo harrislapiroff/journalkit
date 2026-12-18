@@ -110,7 +110,7 @@ expands it to `N` pages named `<name>-01` … `<name>-NN`
 `each: {<name>: [values…]}` to one page per value, and `dates:` with `as:`
 to one page per [date](booklets.md#stepping-through-dates), named the same way. A
 page entry's `vars:` sets declared variables for the pages it produces,
-and its `numbering:` renumbers them (a `start` restarts at each repetition).
+and its `numbering:` renumbers them (a `start` restarts once, at its first page).
 Without `pages`, every template renders once in declaration order. Every
 template is checked, used or not, so a broken one fails the build.
 
