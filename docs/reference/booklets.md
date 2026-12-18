@@ -77,7 +77,8 @@ position, when
 * a page's size differs from the booklet's first page — the PDF then
   carries pages of different sizes, and how they print is up to the print
   dialog (bound in signatures, this is an error instead);
-* a variable is set but no page in the booklet declares it.
+* a variable is set but no page in the booklet declares it, and no
+  `dates:` in the booklet reads it.
 
 Pages that warn are still placed. `--strict` makes any warning fatal.
 

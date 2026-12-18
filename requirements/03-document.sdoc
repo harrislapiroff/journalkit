@@ -486,7 +486,8 @@ pages whose document or template declares that variable. The value nearest
 the page shall win, in this order from lowest to highest: document default,
 template default, document page entry, booklet ``vars:``, then booklet
 entries and sequences from outermost to innermost. A booklet value that no
-page in the booklet declares shall be a warning naming it.
+page in the booklet declares, and no ``dates:`` in the booklet reads, shall
+be a warning naming it.
 <<<
 RATIONALE: >>>
 One booklet may mix documents that declare different variables, so a value

@@ -26,6 +26,7 @@ from .base import Module, register
 DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 NUMBER_STYLES = ("corner", "box", "tick", "none")
 WEEK_STARTS = ("monday", "sunday")
+WEEKDAY_NAMES = [name.upper() for name in dates.WEEKDAYS]
 
 
 @register("month_grid")
@@ -73,13 +74,15 @@ class MonthGrid(Module):
             if columns != 7:
                 raise ValueError("month_grid: a dated month needs seven headers, got %d"
                                  % columns)
-            # The dates follow week_start; headers only label the columns. A
-            # header that names another weekday would put dates under it.
+            # The dates follow week_start; headers only label the columns. An
+            # English day name over another weekday would put dates under it.
+            # Anything else (letters, other languages) is taken on trust.
             order = DAYS if week_start == "monday" else DAYS[-1:] + DAYS[:-1]
             for column, (name, expected) in enumerate(zip(headers, order)):
-                named = str(name).strip().upper()[:2]
-                known = [day for day in DAYS if day.startswith(named)]
-                if len(named) == 2 and len(known) == 1 and known[0] != expected:
+                named = str(name).strip().upper()
+                known = [day[:3] for day in WEEKDAY_NAMES
+                         if len(named) >= 3 and day.startswith(named)]
+                if len(known) == 1 and known[0] != expected:
                     raise ValueError(
                         "month_grid: column %d is headed %r, but with week_start: %s its "
                         "dates fall on %s; set week_start to match the headers"

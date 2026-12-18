@@ -166,6 +166,18 @@ pages:
     assert all(b - a == datetime.timedelta(days=1) for a, b in zip(days, days[1:])), \
         "each week's days start from that week's date"
     assert len(jk_booklet.render(book)) == 32
+    path.write_text("""
+pages:
+  - sequence:
+      - {sequence: [day/day], as: date, dates: {start: "${month}", for: 1 month}}
+    as: month
+    repeat: 2
+    dates: {start: 2027-01, step: month}
+""")
+    book = jk_booklet.load(path)
+    assert len(book.placements) == 59
+    assert not [w for w in book.warnings if "variable" in w], \
+        "month is used by the days' dates, though no page declares it"
 
 
 def test_booklet_cannot_change_what_a_documents_dates_read(tmp_path):
@@ -234,6 +246,11 @@ def test_month_grid_prints_a_real_month(ctx):
     assert len(rules(draw(month="2027-05", weeks=7))) == 6, "more weeks than needed is fine"
     assert days(draw(month="")) == [], "an empty month is a blank grid"
     assert days(draw(month="2027-05", headers=list("MTWTFSS"))), "letters are not checked"
+    for other in (["PON", "UTO", "SRI", "ČET", "PET", "SUB", "NED"],
+                  ["PZT", "SAL", "ÇAR", "PER", "CUM", "CMT", "PAZ"]):
+        assert days(draw(month="2027-05", headers=other)), "nor other languages"
+    raises(lambda: draw(month="2027-05", headers=["Sunday", "Mon", "Tues", "Wed", "Thurs",
+                                                  "Fri", "Sat"]), "week_start")
     assert days(draw(month="2027-05", week_start="sunday",
                      headers=["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY",
                               "FRIDAY", "SATURDAY"]))

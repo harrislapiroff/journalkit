@@ -32,7 +32,7 @@ from . import spec
 from .imposition import Binding
 from .project import Project
 from .render import Renderer
-from .variables import declared, iterations
+from .variables import declared, iterations, references
 
 ENTRY_KEYS = ("document", "template", "sequence", "repeat", "as", "each", "dates", "vars")
 BOOKLET_KEYS = ("booklet", "pages", "vars", "binding")
@@ -222,6 +222,7 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
 
     placements: list[Placement] = []
     set_names: set[str] = set()
+    read_names: set[str] = set()    # what dates: in the booklet itself use
 
     def expand(entry, scope: dict, label: str) -> None:
         entry = _split(entry)
@@ -238,6 +239,7 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
 
         values = declared(entry.get("vars"), label + ": vars")
         loops = iterations(entry, label, {**scope, **values})
+        read_names.update(references(entry.get("dates")))
         set_names.update(values, loops[0])
 
         if "sequence" in entry:
@@ -292,7 +294,7 @@ def load(path: str | Path, project: Project | None = None) -> Booklet:
         raise ValueError("%s: places no pages" % where)
     booklet = Booklet(name=name, source=path, project=project, placements=placements,
                       binding=binding)
-    booklet.warnings.extend(_consistency(placements, set_names, binding, where))
+    booklet.warnings.extend(_consistency(placements, set_names - read_names, binding, where))
     return booklet
 
 
