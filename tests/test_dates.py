@@ -182,6 +182,18 @@ pages: [{template: t, as: date, repeat: 2, dates: {start: "${first}"}}]
     path.write_text("vars: {date: 2027-03-01}\npages: [run]")
     jk_booklet.load(path)
 
+    # The same when the document's pages entry sets the value itself: a
+    # booklet value outranks it, so the dates would still disagree.
+    (root / "templates" / "run.yaml").write_text("""
+page: {size: a6, margins: {all: 10}}
+vars: {first: 2027-01-04, date: 2027-01-04}
+templates: {t: {content: [{type: text, text: "${date}"}]}}
+pages: [{template: t, as: date, repeat: 2, vars: {first: 2027-03-01},
+         dates: {start: "${first}"}}]
+""")
+    path.write_text("vars: {first: 2027-06-01}\npages: [run]")
+    raises(lambda: jk_booklet.load(path), "first", "run")
+
 
 def test_month_grid_prints_a_real_month(ctx):
     """@relation(JK-MOD-024, scope=function)"""

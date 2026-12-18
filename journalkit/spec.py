@@ -293,7 +293,7 @@ def load(path: str | Path, project: Project | None = None) -> Document:
                 raise ValueError("%s sets undeclared variable %r (declared: %s)"
                                  % (label, name, ", ".join(sorted(values)) or "none"))
 
-        dates_from = frozenset(references(entry.get("dates")) - set(entry_vars))
+        dates_from = frozenset(references(entry.get("dates")))
         count = len(loops)
         for index, loop in enumerate(loops):
             name = merged.get("name") or template_name or "page"
