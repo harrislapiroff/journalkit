@@ -263,8 +263,9 @@ with no directive formats the `YYYY-MM-DD` text like any string
 
 Weekday and month names are **English only**, whatever the locale of the
 machine that builds, so a page prints the same everywhere. For other
-languages, supply the names with `each`. An unknown directive, or a
-directive on a value that is not a date, is an error.
+languages, supply the names with `each`. An unknown directive, a `%` with
+no directive after it (write `%%` for a percent sign), or a directive on a
+value that is not a date, is an error.
 
 ### Offsets
 

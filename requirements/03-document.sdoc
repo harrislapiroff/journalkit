@@ -581,8 +581,9 @@ shall drop a number's padding (``%-d``) and ``^`` shall write a name in
 capitals (``%^a``). Weekday and month names shall be English whatever the
 locale of the machine building. A ``spec`` with no directive shall format
 the ``YYYY-MM-DD`` text as for a string, so ``%`` may still be a fill
-character (``${date:%>12}``). An unknown directive, or a directive applied
-to a value that is not a date, shall be an error naming the variable.
+character (``${date:%>12}``). An unknown directive, a ``%`` with no
+directive after it, or a directive applied to a value that is not a date,
+shall be an error naming the variable.
 <<<
 RATIONALE: >>>
 The directives are interpreted by JournalKit rather than the platform's

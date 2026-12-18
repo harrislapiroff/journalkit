@@ -52,6 +52,9 @@ def test_date_formatting():
     assert substitute("${d:%>12}", values) == "%%2027-01-03", "% as a fill"
     assert substitute("${s:%>5}", values) == "%%MON"
     raises(lambda: substitute("${d:%Q}", values), "%Q")
+    for lone in ("${d:100%}", "${d:Week 1%}", "${d:%Y%}"):
+        raises(lambda: substitute(lone, values), "at the end")
+    assert substitute("${d:%Y%%}", values) == "2027%"
     raises(lambda: substitute("${s:%a}", values), "'s'", "date")
 
 

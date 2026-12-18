@@ -181,7 +181,7 @@ _DIRECTIVES = {
     "u": lambda d: (d.isoweekday(), 0),
     "w": lambda d: (d.isoweekday() % 7, 0),
 }
-_DIRECTIVE = re.compile(r"%([-^]*)(.)")
+_DIRECTIVE = re.compile(r"%([-^]*)(.?)", re.DOTALL)
 _KNOWN = re.compile("%[-^]*[" + "".join(_DIRECTIVES) + "]")
 
 
@@ -219,6 +219,9 @@ def format_date(date: _dt.date, spec: str) -> str:
 
     def replace(match):
         flags, code = match.groups()
+        if not code:
+            raise ValueError("a %% at the end of %r starts no directive; write %%%% for "
+                             "a percent sign" % spec)
         if code == "%":
             return "%"
         if code not in _DIRECTIVES:
