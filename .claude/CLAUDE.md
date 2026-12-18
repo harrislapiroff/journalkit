@@ -133,8 +133,10 @@ git tag v0.3.0 && git push origin v0.3.0
   default in its document or template, so every document builds on its own;
   a booklet only supplies values, and only to pages that declared them.
 - **A booklet never redefines a page.** It places pages exactly as their
-  document draws them; only position (and so `${page}`) and declared values
-  change. Side and size mismatches warn rather than fail — except a size
+  document draws them; only position, `${page}` (by position and
+  `numbering:`, `journalkit/numbering.py`) and declared values change.
+  Numbering never moves a page: sides, imposition and file names follow
+  position. Side and size mismatches warn rather than fail — except a size
   mismatch in a booklet bound in signatures, which is an error, since
   differently sized pages cannot share a sheet.
 - **The registry protects built-ins.** A project module may not redefine

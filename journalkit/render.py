@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from .geometry import Rect
 from .icons import IconSet
 from .layout import layout_stack
+from .numbering import number
 from .modules import build
 from .svg import Canvas
 from .units import fmt, mm, snap
@@ -256,6 +257,7 @@ class Renderer:
         self.background = background
         self.icons = IconSet(document.icon_dirs)
         self.warnings: list[str] = []
+        self._numbers = None
 
     def frame(self, page_spec) -> Frame:
         return Frame.for_page(self.doc.width, self.doc.height, page_spec.side,
@@ -294,20 +296,35 @@ class Renderer:
             warnings=[] if warnings is None else warnings,
         )
 
-    def variables(self, page_spec, page: int | None = None, pages: int | None = None,
+    def variables(self, page_spec, page=None, pages: int | None = None,
                   booklet: str = "", values: dict | None = None) -> dict:
         """Every variable a page can use, built-ins included.
 
         ``page`` and ``pages`` count within the output being built: the
-        document when omitted, or the booklet the caller is assembling.
+        document when omitted, numbered as its pages ask
+        (:mod:`journalkit.numbering`), or the booklet the caller is
+        assembling, which passes what its own count gives.
         ``values`` are a booklet's, already narrowed to what the page declares.
         """
-        if page is None:
-            page = next((i for i, p in enumerate(self.doc.pages, start=1) if p is page_spec), 1)
-        if pages is None:
-            pages = len(self.doc.pages)
+        if page is None or pages is None:
+            numbers, counted = self.numbers()
+            if page is None:
+                index = next((i for i, p in enumerate(self.doc.pages) if p is page_spec), None)
+                page = (numbers[index] if index is not None
+                        else number([(page_spec.numbering, None)])[0][0])
+            if pages is None:
+                pages = counted
         return {**page_spec.vars, **(values or {}), "page": page, "pages": pages,
                 "document": self.doc.name, "booklet": booklet}
+
+    def numbers(self) -> tuple[list, int]:
+        """``${page}`` for each of the document's pages, and ``${pages}``."""
+        if self._numbers is None:
+            try:
+                self._numbers = number([(p.numbering, p.start) for p in self.doc.pages])
+            except ValueError as exc:
+                raise ValueError("%s: %s" % (self.doc.name, exc)) from None
+        return self._numbers
 
     def resolve(self, page_spec, variables: dict):
         """The page with every ``${name}`` in its content and decorations filled in."""

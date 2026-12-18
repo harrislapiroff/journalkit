@@ -91,6 +91,29 @@ Built on its own, `daily.pdf` numbers its pages 1 and 2; in the booklet the
 same pages carry their position in `journal.pdf`. `${pages}` is the total,
 for "3 / 66".
 
+To leave a cover out of the count, mark its template; to number front
+matter in roman numerals and start the journal proper at 1, say so on the
+booklet's entries:
+
+```yaml
+# templates/covers.yaml
+templates:
+  front: {numbering: {skip: true}}       # never counted, wherever it is placed
+```
+
+```yaml
+# booklets/journal.yaml
+pages:
+  - covers/front
+  - {document: intro, numbering: {style: lower-roman}}   # i, ii, iii …
+  - {document: monthly, numbering: {start: 1}}           # 1, 2, 3 …
+```
+
+`hidden: true` counts a page without printing its number. A `start`
+restarts the count once, at the first page its entry places, even when the
+entry repeats; to restart for each section, give each its own entry.
+See [page numbering](../reference/booklets.md#page-numbering) for the rest.
+
 ## Fill in values from the booklet
 
 A template can leave a value for the booklet to supply. Declare it, with the

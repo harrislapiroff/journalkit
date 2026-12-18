@@ -11,6 +11,7 @@ worked example, see the [booklets guide](../guide/booklets.md).
 ```yaml
 booklet: journal                  # name and output file; default: the file stem
 vars: {year: 2027}                # values for every page that declares them
+numbering: {start: 1}             # how ${page} counts; see Page numbering below
 binding:                          # see Binding below; default: sequential
   style: signatures
   sheets_per_signature: 4
@@ -18,6 +19,7 @@ binding:                          # see Binding below; default: sequential
   proof: true
 
 pages:
+  - {document: covers, template: front, numbering: {skip: true}}  # not counted
   - monthly                       # every page of a document, in its own order
   - weekly/week-plan              # the one page a template makes
   - {document: daily, template: daily-front}   # the same, as a mapping
@@ -37,6 +39,7 @@ pages:
 |---|---|---|
 | `booklet` | string | the booklet's name; its PDF is `<booklet>.pdf`. Default: the file stem. It may not equal another document's or booklet's name in the same project. |
 | `vars` | mapping | values for declared variables, for every page |
+| `numbering` | mapping | how `${page}` counts; see [page numbering](#page-numbering) |
 | `binding` | mapping | how pages are laid out in the PDF; see [binding](#binding) |
 | `pages` | list | the entries, in order; required and non-empty |
 | `x-…` | anything | ignored, so YAML anchors can live there: `x-week: &week [weekly, daily]` |
@@ -56,6 +59,7 @@ An entry is a string or a mapping with exactly one of `document` or
 | `each` | mapping | instead of `repeat`: `{name: [values…]}`, once per value; several names step together and their lists must be the same length |
 | `dates` | mapping | with `as`: once per date, the variable set to each; see [dates](#dates) |
 | `vars` | mapping | values for the pages this entry places |
+| `numbering` | mapping | numbering for the pages this entry places; a `start` restarts once, at its first page, however often it repeats |
 
 The string `daily` is `{document: daily}`, and `daily/front` is
 `{document: daily, template: front}`. A whole document is placed in its own
@@ -64,7 +68,8 @@ The string `daily` is `{document: daily}`, and `daily/front` is
 
 Every page is drawn exactly as its document defines it: page size, margins,
 grids, theme, decorations, side and orientation. A booklet changes only the
-page's position and the values of variables the page declared.
+page's position, its [numbering](#page-numbering), and the values of
+variables the page declared.
 
 ### Warnings
 
@@ -185,8 +190,8 @@ be used in a document's or page's `theme:`; that is an error.
 
 | name | value |
 |---|---|
-| `page` | the page's 1-based position in the output being built |
-| `pages` | the number of pages in that output |
+| `page` | the page's number in the output being built: its 1-based position among the pages counted, unless [numbering](#page-numbering) says otherwise |
+| `pages` | the number of pages that output counts |
 | `document` | the page's document name |
 | `booklet` | the booklet's name; an empty string outside a booklet |
 
@@ -312,6 +317,61 @@ pages:
 `until` and `for`, with `until` before `start`, or with an unknown key is
 an error. In a document, the pages are named as for `repeat`.
 
+## Page numbering
+
+`${page}` counts the pages of the output being built, from 1. A
+`numbering:` mapping changes that:
+
+| key | | |
+|---|---|---|
+| `style` | `arabic` (default), `lower-roman`, `upper-roman`, `lower-alpha`, `upper-alpha` | how the number is written: `4`, `iv`, `IV`, `d`, `D`; after `z` comes `aa` |
+| `skip` | boolean | the page is not counted and prints no number: a cover, an endpaper |
+| `hidden` | boolean | the page is counted but prints no number: a blank page, a chapter opener |
+| `start` | whole number, 0 or more | the number of the next counted page, from here |
+
+`numbering:` goes at a document's or booklet's top level, on a template, on
+an entry in a document's `pages` list, and on a booklet's entries and
+sequences.
+
+```yaml
+# booklets/journal.yaml
+numbering: {start: 1}                       # the whole booklet; the default
+pages:
+  - {document: covers, template: front, numbering: {skip: true}}
+  - {document: intro, numbering: {style: lower-roman}}    # i, ii, iii …
+  - {document: daily, numbering: {start: 1}}               # back to 1
+  - {document: appendix, numbering: {style: upper-alpha, start: 1}}  # A, B, C …
+```
+
+**What travels with a page.** `style`, `skip` and `hidden` describe a
+page, so a cover template that says `skip: true` is skipped wherever it is
+placed. The value nearest the page wins, in the same order as
+[variables](#which-value-wins): the document's `numbering`, the template's,
+the document's `pages` entry, the booklet's, then booklet entries and
+sequences from outermost to innermost.
+
+**What doesn't.** `start` restarts the count of the output being built, so
+it isn't accepted on a template. A document's `start`s number the document
+built on its own; in a booklet only the booklet's own apply. A restart
+happens once, at the first page its entry places, however often the entry
+or a sequence around it repeats: `{document: daily, repeat: 7, numbering: {start: 1}}` starts at 1
+and counts on through all seven copies. To restart for each section, give each section
+its own entry. When several restarts land on one page, the one nearest the
+page wins.
+
+**Empty numbers.** On a skipped or hidden page `${page}` is empty under any
+format, so `${page:02d}` prints nothing rather than failing. An arabic
+number is a number, so `${page:02d}` works; roman and alphabetic numbers are
+text, so give them text formats such as `${page:>4}`. A roman or alphabetic
+number below 1 is an error.
+
+**`${pages}`** is the number of pages counted: every page but the skipped
+ones, whatever their style and however often the count restarts.
+
+Numbering changes only what `${page}` and `${pages}` print. Positions —
+which side a page is expected on, where it lands on a sheet, the names of
+the files written — always count every page in reading order.
+
 ## Requirements
 
-Booklets are specified as [JK-DOC-060 to JK-DOC-066](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-060), binding as [JK-DOC-080 to JK-DOC-088](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-080), variables as [JK-DOC-070 to JK-DOC-076](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-070), and dates as [JK-DOC-090 to JK-DOC-093](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-090); building them as [JK-CLI-016](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/02-cli.sdoc.html#JK-CLI-016).
+Booklets are specified as [JK-DOC-060 to JK-DOC-066](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-060), binding as [JK-DOC-080 to JK-DOC-088](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-080), variables as [JK-DOC-070 to JK-DOC-076](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-070), dates as [JK-DOC-090 to JK-DOC-093](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-090), and page numbering as [JK-DOC-100 to JK-DOC-105](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/03-document.sdoc.html#JK-DOC-100); building them as [JK-CLI-016](https://harrislapiroff.github.io/journalkit/requirements/journalkit/requirements/02-cli.sdoc.html#JK-CLI-016).
