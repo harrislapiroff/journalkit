@@ -87,6 +87,18 @@ pages: [cover, front, front, body]
     raises(lambda: substitute("${page-2}", {"page": roman}), "0", "upper-roman")
     raises(lambda: substitute("${page+1w}", {"page": roman}), "page")
 
+    import copy
+    import pickle
+    for clone in (copy.deepcopy(roman), pickle.loads(pickle.dumps(roman))):
+        assert clone == "II" and substitute("${page+1}", {"page": clone}) == "III"
+    themed = spec.load(write_document("""
+page: {size: a6}
+numbering: {style: lower-roman}
+templates:
+  t: {content: [{type: box, label: x, height: 10, theme: {x-note: "${page}"}}]}
+""", tmp_path, "themed.yaml"))
+    assert len(Renderer(themed).render_all()) == 1, "a styled number survives a deep copy"
+
 
 def test_numeric_template_name_keeps_its_numbering(tmp_path):
     """@relation(JK-DOC-100, JK-DOC-101, scope=function)"""

@@ -51,6 +51,11 @@ class Styled(str):
         text.number, text.style = number, style
         return text
 
+    def __getnewargs__(self):
+        # copy and pickle rebuild from these; a module's theme: override is
+        # deep-copied, and ``count: ${page}`` puts this object in the spec.
+        return self.number, self.style
+
 
 def shift(value, count: int):
     """``value`` moved by ``count`` pages, if it is a page number of this module's.
