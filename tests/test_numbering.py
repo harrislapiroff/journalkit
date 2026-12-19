@@ -4,6 +4,7 @@ from journalkit import booklet as jk_booklet
 from journalkit import spec
 from journalkit.numbering import BLANK, write
 from journalkit.render import Renderer
+from journalkit.variables import substitute
 from support import raises, write_document
 
 NUMBERED_DOC = """
@@ -62,6 +63,43 @@ numbering: {start: 0, style: upper-roman}
 templates: {t: {content: [{type: text, text: "${page}"}]}}
 """, tmp_path, "zero.yaml")
     raises(lambda: Renderer(spec.load(zero)).render_all(), "0", "upper-roman")
+
+
+def test_page_number_offsets(tmp_path):
+    """@relation(JK-DOC-101, JK-DOC-102, scope=function)"""
+    document = spec.load(write_document("""
+page: {size: a6}
+templates:
+  cover: {numbering: {skip: true}, content: [{type: text, text: "[${page+1:02d}]"}]}
+  front: {numbering: {style: lower-roman}, content: [{type: text, text: "[${page+1:>4}]"}]}
+  body: {content: [{type: text, text: "[${page+1}]"}]}
+pages: [cover, front, front, body]
+""", tmp_path))
+    renderer = Renderer(document)
+    texts = [renderer.resolve(p, renderer.variables(p)).content[0]["text"]
+             for p in document.pages]
+    # An offset moves the number, then writes it in the page's style; a page
+    # that prints no number prints none under an offset either.
+    assert texts == ["[]", "[  ii]", "[ iii]", "[4]"]
+
+    roman = write(2, "upper-roman")
+    assert substitute("${page-1}", {"page": roman}) == "I"
+    raises(lambda: substitute("${page-2}", {"page": roman}), "0", "upper-roman")
+    raises(lambda: substitute("${page+1w}", {"page": roman}), "page")
+
+
+def test_numeric_template_name_keeps_its_numbering(tmp_path):
+    """@relation(JK-DOC-100, JK-DOC-101, scope=function)"""
+    document = spec.load(write_document("""
+page: {size: a6}
+templates:
+  0: {numbering: {skip: true}}
+  1: {}
+""", tmp_path))
+    assert document.templates["0"].numbering == {"skip": True}
+    path = write_document("page: {size: a6}\ntemplates: {0: {numbering: {start: 2}}}",
+                          tmp_path, "bad.yaml")
+    raises(lambda: spec.load(path), "start belongs")
 
 
 def test_booklet_page_numbering(booklet_project):

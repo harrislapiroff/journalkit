@@ -39,6 +39,32 @@ class Blank(str):
 BLANK = Blank("")
 
 
+class Styled(str):
+    """A roman or alphabetic page number: text that remembers its number.
+
+    ``${page+1}`` on such a page moves the number, then writes it in the
+    same style, so offsets work whatever the style.
+    """
+
+    def __new__(cls, number: int, style: str):
+        text = super().__new__(cls, _styled(number, style))
+        text.number, text.style = number, style
+        return text
+
+
+def shift(value, count: int):
+    """``value`` moved by ``count`` pages, if it is a page number of this module's.
+
+    ``None`` when it isn't one. A page that prints no number prints none
+    under an offset either.
+    """
+    if isinstance(value, Blank):
+        return value
+    if isinstance(value, Styled):
+        return Styled(value.number + count, value.style)
+    return None
+
+
 def parse(data, where: str, start: bool = True) -> dict:
     """Read a ``numbering:`` mapping; only the keys given are returned."""
     if data is None:
@@ -96,6 +122,10 @@ def write(number: int, style: str = "arabic"):
     """``number`` in ``style``: an int for arabic, so format specs still apply."""
     if style == "arabic":
         return number
+    return Styled(number, style)
+
+
+def _styled(number: int, style: str) -> str:
     if number < 1:
         raise ValueError("page number %d can't be written in %s" % (number, style))
     text = _roman(number) if style.endswith("roman") else _alpha(number)

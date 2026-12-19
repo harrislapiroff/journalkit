@@ -278,8 +278,9 @@ value that is not a date, is an error.
 `N` counts days, or weeks or months with a unit: `${week+6:%-d %b}`,
 `${date-1w}`, `${month+1 month:%B}` (`d`, `w`, `m`, or the words, singular or
 plural). A month later is the same day of the month, or the last day of a
-shorter month. On a whole number `N` is simply added: `${n+1}`. One offset
-per reference.
+shorter month. On a whole number `N` is simply added: `${n+1}`, and on a
+page number in another [style](#page-numbering) the result keeps that
+style: `${page+1}` on page `iv` is `v`. One offset per reference.
 
 ### Stepping through dates
 
@@ -360,10 +361,11 @@ its own entry. When several restarts land on one page, the one nearest the
 page wins.
 
 **Empty numbers.** On a skipped or hidden page `${page}` is empty under any
-format, so `${page:02d}` prints nothing rather than failing. An arabic
-number is a number, so `${page:02d}` works; roman and alphabetic numbers are
-text, so give them text formats such as `${page:>4}`. A roman or alphabetic
-number below 1 is an error.
+format or offset, so `${page:02d}` and `${page+1}` print nothing rather
+than failing. An arabic number is a number, so `${page:02d}` works; roman
+and alphabetic numbers are text, so give them text formats such as
+`${page:>4}`. An offset works in any style: `${page+1}` on page `iv` is
+`v`. A roman or alphabetic number below 1 is an error.
 
 **`${pages}`** is the number of pages counted: every page but the skipped
 ones, whatever their style and however often the count restarts.

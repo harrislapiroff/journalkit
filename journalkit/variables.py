@@ -20,7 +20,7 @@ from __future__ import annotations
 import datetime as _datetime
 import re
 
-from . import dates
+from . import dates, numbering
 
 #: Names every page has. Declaring or setting one is an error.
 BUILTINS = ("page", "pages", "document", "booklet")
@@ -61,6 +61,10 @@ def _value(name: str, offset, variables: dict, text: str):
         return dates.shift(value, count, unit or "day")
     if isinstance(value, int) and not isinstance(value, bool) and not unit:
         return value + count
+    if not unit:
+        moved = numbering.shift(value, count)
+        if moved is not None:
+            return moved
     raise ValueError("cannot add %s to variable %r in %r: it is %r; offsets apply to "
                      "dates (in days, weeks or months) and whole numbers"
                      % ("%+d%s" % (count, unit[:1]), name, text, value))

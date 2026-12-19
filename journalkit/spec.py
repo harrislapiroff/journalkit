@@ -222,7 +222,7 @@ def load(path: str | Path, project: Project | None = None) -> Document:
     document_numbering = jk_numbering.parse(data.get("numbering"), "%s: numbering" % where)
 
     def template_numbering(template_name) -> dict:
-        template = templates.get(template_name) or {} if template_name else {}
+        template = templates.get(template_name) or {} if template_name is not None else {}
         own = jk_numbering.parse(template.get("numbering") if isinstance(template, dict) else None,
                                  "%s: template %s" % (where, template_name), start=False)
         return {**jk_numbering.page_keys(document_numbering), **own}

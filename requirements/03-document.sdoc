@@ -606,8 +606,10 @@ A reference may add or subtract a whole number before formatting:
 or months with a unit (``${date+1w}``, ``${date-2 months}``; ``d``/``day``,
 ``w``/``week``, ``m``/``month``, singular or plural); on a whole number it
 shall be added as it stands. A month later shall be the same day of the
-month, or the month's last day when that is shorter. An offset on any other
-value, or a unit on a whole number, shall be an error naming the variable.
+month, or the month's last day when that is shorter. A page number is
+moved as JK-DOC-101 and JK-DOC-102 say. An offset on any other value, or a
+unit on a whole number or page number, shall be an error naming the
+variable.
 <<<
 RATIONALE: >>>
 A weekly page shows seven dates from the one date it is given, and a
@@ -683,8 +685,8 @@ STATEMENT: >>>
 A page with ``skip: true`` shall not be counted: it shall not advance the
 count and shall not count towards ``pages``. A page with ``hidden: true``
 shall be counted but print no number. On either, ``page`` shall be empty
-under any format specification, so ``${page:02d}`` prints nothing rather
-than failing.
+under any format specification or offset, so ``${page:02d}`` and
+``${page+1}`` print nothing rather than failing.
 <<<
 RATIONALE: >>>
 Covers and endpapers are usually left out of the count; a blank page or a
@@ -699,8 +701,10 @@ STATEMENT: >>>
 ``style`` shall be ``arabic`` (the default), ``lower-roman``,
 ``upper-roman``, ``lower-alpha`` or ``upper-alpha``. An arabic ``page``
 shall be a number, so format specifications for numbers still apply; the
-others shall be text (``iv``, ``IV``; ``a`` … ``z``, ``aa`` …). A number
-below 1 in a roman or alphabetic style shall be an error naming the style.
+others shall be text (``iv``, ``IV``; ``a`` … ``z``, ``aa`` …). An offset
+(JK-DOC-092) shall move the number and write the result in the same style,
+so ``${page+1}`` on page ``iv`` is ``v``. A number, offset or not, below 1
+in a roman or alphabetic style shall be an error naming the style.
 Any other style shall be an error naming it.
 <<<
 
