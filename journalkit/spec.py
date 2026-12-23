@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from . import numbering as jk_numbering
 from .project import Project, import_module_file
 from .theme import Theme
 from .units import mm
@@ -125,6 +126,12 @@ class PageSpec:
     #: Variables a ``dates:`` entry read to make this page's dates. They are
     #: fixed when the document loads, so a booklet may not set them.
     dates_from: frozenset = frozenset()
+    #: How the page is numbered (``style``, ``skip``, ``hidden``): the
+    #: document's, the template's, then what the ``pages`` entry set.
+    numbering: dict = field(default_factory=dict)
+    #: Where the document's own count restarts at this page, if it does.
+    #: A booklet keeps its own count and ignores this.
+    start: int | None = None
 
 
 @dataclass
@@ -212,8 +219,16 @@ def load(path: str | Path, project: Project | None = None) -> Document:
     if references(data.get("theme") or {}):
         raise ValueError("%s: variables can't be used in the document's theme" % where)
     shared_decorations = data.get("decorations", []) or []
+    document_numbering = jk_numbering.parse(data.get("numbering"), "%s: numbering" % where)
 
-    def make_page(name, template_name, merged, values) -> PageSpec:
+    def template_numbering(template_name) -> dict:
+        template = templates.get(template_name) or {} if template_name is not None else {}
+        own = jk_numbering.parse(template.get("numbering") if isinstance(template, dict) else None,
+                                 "%s: template %s" % (where, template_name), start=False)
+        return {**jk_numbering.page_keys(document_numbering), **own}
+
+    def make_page(name, template_name, merged, values, numbering=None,
+                  start=None) -> PageSpec:
         for key in ("side", "orientation", "margins", "gap"):
             if references(merged.get(key)):
                 raise ValueError("%s: page %s: variables can't be used in %s; "
@@ -233,6 +248,8 @@ def load(path: str | Path, project: Project | None = None) -> Document:
             gap=mm(merged["gap"]) if "gap" in merged else None,
             vars=values,
             template=template_name,
+            numbering=numbering if numbering is not None else template_numbering(template_name),
+            start=start,
         )
         # Every variable a page uses must be declared, so the page builds on
         # its own and a misspelt name is an error rather than a blank.
@@ -264,7 +281,8 @@ def load(path: str | Path, project: Project | None = None) -> Document:
                              % (where, template_name, template))
         template_pages[str(template_name)] = make_page(
             template_name, template_name,
-            {k: v for k, v in template.items() if k != "vars"}, template_vars(template_name))
+            {k: v for k, v in template.items() if k not in ("vars", "numbering")},
+            template_vars(template_name))
 
     pages: list[PageSpec] = []
     entries = data.get("pages")
@@ -280,9 +298,10 @@ def load(path: str | Path, project: Project | None = None) -> Document:
             if template_name not in templates:
                 raise ValueError("page refers to unknown template %r" % template_name)
             template = templates[template_name] or {}
-        merged = {k: v for k, v in template.items() if k != "vars"}
+        merged = {k: v for k, v in template.items() if k not in ("vars", "numbering")}
         merged.update({k: v for k, v in entry.items()
-                       if k not in ("repeat", "template", "vars", "as", "each", "dates")})
+                       if k not in ("repeat", "template", "vars", "as", "each", "dates",
+                                    "numbering")})
 
         label = "%s: page %s" % (where, merged.get("name") or template_name or "page")
         values = template_vars(template_name) if template_name else dict(document_vars)
@@ -298,14 +317,24 @@ def load(path: str | Path, project: Project | None = None) -> Document:
         dates_from = frozenset()
         if "dates" in entry:
             dates_from = frozenset(references(entry["dates"]) | set(loops[0]))
+
+        entry_numbering = jk_numbering.parse(entry.get("numbering"), label)
+        numbering = {**template_numbering(template_name),
+                     **jk_numbering.page_keys(entry_numbering)}
+
         count = len(loops)
         for index, loop in enumerate(loops):
             name = merged.get("name") or template_name or "page"
             if count > 1:
                 name = "%s-%02d" % (name, index + 1)
-            page = make_page(name, template_name, merged, {**values, **entry_vars, **loop})
+            # The count restarts once, at the entry's first page.
+            page = make_page(name, template_name, merged, {**values, **entry_vars, **loop},
+                             numbering, entry_numbering.get("start") if index == 0 else None)
             page.dates_from = dates_from
             pages.append(page)
+
+    if pages and pages[0].start is None and "start" in document_numbering:
+        pages[0].start = document_numbering["start"]
 
     return Document(
         name=data.get("document", {}).get("name", path.stem) if isinstance(data.get("document"), dict)
